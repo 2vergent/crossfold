@@ -159,8 +159,10 @@ SETTINGS ttl_only_drop_parts = 1;
 CREATE INDEX IF NOT EXISTS idx_span_trace ON crossfold.span (trace_id) TYPE bloom_filter GRANULARITY 4;
 
 -- Error events grouped by fingerprint; trace_id links an error to its request when known.
+-- event_id is unique per occurrence so a re-sent batch collapses instead of double counting.
 CREATE TABLE IF NOT EXISTS crossfold.error_event (
     ts             DateTime64(3)          CODEC(Delta, ZSTD(3)),
+    event_id       FixedString(32)        CODEC(ZSTD(6)),
     cluster        LowCardinality(String),
     environment    LowCardinality(String),
     service        LowCardinality(String),
@@ -173,9 +175,9 @@ CREATE TABLE IF NOT EXISTS crossfold.error_event (
     level          LowCardinality(String),
     user_id        String                 CODEC(ZSTD(6)),
     sample_weight  Float32 DEFAULT 1
-) ENGINE = MergeTree
+) ENGINE = ReplacingMergeTree
 PARTITION BY toYYYYMMDD(ts)
-ORDER BY (cluster, service, ts, fingerprint)
+ORDER BY (cluster, service, ts, fingerprint, event_id)
 TTL toDateTime(ts) + INTERVAL 7 DAY
 SETTINGS ttl_only_drop_parts = 1;
 

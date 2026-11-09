@@ -8,7 +8,7 @@ Crossfold's tables fall into three layers. Only the first is a contract: anythin
 | **Derived** | Crossfold's own jobs | `txn_1m`, `incident`, `deploy`, `trace_feature` |
 | **Config** | The UI and API | `feature`, `flow`, `dep_alias`, `app_user` |
 
-DDL for the raw layer: [schema/001_raw.sql](../schema/001_raw.sql).
+DDL for the raw layer: [src/crossfold/db/schema/001_raw.sql](../src/crossfold/db/schema/001_raw.sql).
 
 ## Conventions
 
@@ -40,7 +40,7 @@ DDL for the raw layer: [schema/001_raw.sql](../schema/001_raw.sql).
 
 Internal spans (middleware, ORM, function-level) are dropped at ingest. They add volume without feeding any page.
 
-**`error_event`** holds application errors grouped by `fingerprint` (the stable identity of an error, like a Sentry issue), with `trace_id` when the error happened inside a traced request.
+**`error_event`** holds application errors grouped by `fingerprint` (the stable identity of an error, like a Sentry issue), with `trace_id` when the error happened inside a traced request. `event_id` identifies one occurrence, so a batch sent twice collapses instead of double counting.
 
 | Source | Mapping |
 |---|---|

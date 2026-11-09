@@ -1,0 +1,411 @@
+# Harbor Market: a fictional grocery delivery platform simulated for the Crossfold demo.
+# Every name and host here is invented; external hosts use the reserved .example domain.
+
+name: Harbor Market
+timezone: Europe/Amsterdam
+image_registry: registry.example/harbor
+
+traffic:
+  peak_rps: 12
+  # Relative load per local hour, 00:00 to 23:00.
+  daily_profile: [0.18, 0.12, 0.09, 0.08, 0.09, 0.14, 0.26, 0.45, 0.66, 0.78, 0.74, 0.70,
+                  0.76, 0.68, 0.60, 0.58, 0.64, 0.80, 0.94, 1.00, 0.96, 0.78, 0.52, 0.30]
+  # Monday to Sunday; weekend grocery orders run higher.
+  weekly_profile: [0.92, 0.90, 0.93, 0.95, 1.02, 1.15, 1.12]
+
+clusters:
+  harbor-prod:
+    environment: production
+    traffic_share: 1.0
+    replica_scale: 1.0
+    nodes: { general: 6, memory: 2 }
+  harbor-staging:
+    environment: staging
+    traffic_share: 0.03
+    replica_scale: 0.0
+    nodes: { general: 3, memory: 1 }
+
+node_pools:
+  general: { instance_type: general-4x16, cpu_m: 4000, mem_mi: 16384, system_cpu_m: 350, system_mem_mi: 1900 }
+  memory:  { instance_type: memory-4x32,  cpu_m: 4000, mem_mi: 32768, system_cpu_m: 350, system_mem_mi: 2200 }
+
+defaults:
+  error_rate: 0.0015
+  resources: { req_cpu_m: 100, lim_cpu_m: 500, req_mem_mi: 192, lim_mem_mi: 384 }
+  usage: { base_cpu_m: 12, cpu_m_per_rps: 8, base_mem_mi: 140 }
+
+externals:
+  postgres:
+    host: postgres.data.svc
+    operation: query
+    latency_ms: { p50: 2.2, p95: 9 }
+    error_rate: 0.0002
+    backed_by: postgres
+  redis:
+    host: redis.data.svc
+    operation: command
+    latency_ms: { p50: 0.6, p95: 2.4 }
+    error_rate: 0.0001
+    backed_by: redis
+  payments-provider:
+    host: api.payments.example
+    operation: POST /v1/charges
+    latency_ms: { p50: 260, p95: 760 }
+    error_rate: 0.003
+    status_on_error: 502
+  maps:
+    host: api.maps.example
+    operation: GET /v2/eta
+    latency_ms: { p50: 110, p95: 380 }
+    error_rate: 0.002
+    status_on_error: 503
+  sms:
+    host: api.sms.example
+    operation: POST /messages
+    latency_ms: { p50: 190, p95: 620 }
+    error_rate: 0.004
+    status_on_error: 502
+
+services:
+  gateway:
+    namespace: edge
+    replicas: 3
+    resources: { req_cpu_m: 200, lim_cpu_m: 1000, req_mem_mi: 256, lim_mem_mi: 512 }
+    usage: { base_cpu_m: 30, cpu_m_per_rps: 5, base_mem_mi: 190 }
+    routes:
+      GET /api/home:
+        entry: 15
+        feature: Browse and search
+        latency_ms: { p50: 2, p95: 6 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: web-bff, route: "GET /home" }
+      GET /api/products:
+        entry: 26
+        feature: Browse and search
+        latency_ms: { p50: 2, p95: 6 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: catalog, route: "GET /products" }
+      GET /api/products/{id}:
+        entry: 22
+        feature: Browse and search
+        latency_ms: { p50: 2, p95: 6 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: catalog, route: "GET /products/{id}" }
+      GET /api/search:
+        entry: 18
+        feature: Browse and search
+        latency_ms: { p50: 2, p95: 6 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: search, route: "GET /search" }
+      GET /api/recommendations:
+        entry: 8
+        feature: Browse and search
+        latency_ms: { p50: 2, p95: 6 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: recommendations, route: "GET /recommendations" }
+      GET /api/cart:
+        entry: 11
+        feature: Cart
+        latency_ms: { p50: 2, p95: 6 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: cart, route: "GET /carts/{id}" }
+      POST /api/cart/items:
+        entry: 7
+        feature: Cart
+        latency_ms: { p50: 2, p95: 6 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: cart, route: "POST /carts/{id}/items" }
+      POST /api/checkout:
+        entry: 2.6
+        feature: Checkout
+        latency_ms: { p50: 3, p95: 8 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: checkout, route: "POST /checkouts" }
+      GET /api/orders/{id}:
+        entry: 4
+        feature: Order tracking
+        latency_ms: { p50: 2, p95: 6 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: orders, route: "GET /orders/{id}" }
+      GET /api/orders/{id}/tracking:
+        entry: 3.5
+        feature: Order tracking
+        latency_ms: { p50: 2, p95: 6 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: delivery, route: "GET /deliveries/{id}" }
+      POST /api/auth/login:
+        entry: 1.8
+        feature: Account
+        latency_ms: { p50: 2, p95: 6 }
+        client_error_rate: 0.06
+        client_status: 401
+        calls:
+          - { to: auth, route: "POST /sessions" }
+      POST /api/promotions/apply:
+        entry: 1.2
+        feature: Promotions
+        latency_ms: { p50: 2, p95: 6 }
+        calls:
+          - { to: auth, route: "GET /tokens/introspect", p: 0.3 }
+          - { to: pricing, route: "POST /promotions/apply" }
+
+  web-bff:
+    namespace: edge
+    replicas: 2
+    usage: { base_cpu_m: 25, cpu_m_per_rps: 10, base_mem_mi: 210 }
+    routes:
+      GET /home:
+        latency_ms: { p50: 6, p95: 18 }
+        calls:
+          - { to: catalog, route: "GET /products", parallel: true }
+          - { to: recommendations, route: "GET /recommendations", parallel: true, optional: true }
+          - { to: cart, route: "GET /carts/{id}", parallel: true, p: 0.6, optional: true }
+
+  auth:
+    namespace: identity
+    replicas: 2
+    routes:
+      GET /tokens/introspect:
+        latency_ms: { p50: 3, p95: 9 }
+        calls:
+          - { to: redis }
+      POST /sessions:
+        latency_ms: { p50: 55, p95: 160 }
+        errors: ["CredentialStoreError: password hash lookup failed"]
+        calls:
+          - { to: postgres }
+          - { to: redis }
+
+  catalog:
+    namespace: catalog
+    replicas: 3
+    usage: { base_cpu_m: 20, cpu_m_per_rps: 9, base_mem_mi: 260 }
+    resources: { req_cpu_m: 150, lim_cpu_m: 750, req_mem_mi: 320, lim_mem_mi: 640 }
+    routes:
+      GET /products:
+        latency_ms: { p50: 14, p95: 42 }
+        errors: ["QueryTimeout: listing query exceeded 2000ms"]
+        calls:
+          - { to: redis }
+          - { to: postgres, p: 0.4 }
+      GET /products/{id}:
+        latency_ms: { p50: 9, p95: 28 }
+        client_error_rate: 0.012
+        client_status: 404
+        calls:
+          - { to: redis }
+          - { to: postgres, p: 0.3 }
+          - { to: pricing, route: "GET /prices/{id}" }
+          - { to: inventory, route: "GET /stock/{id}" }
+
+  search:
+    namespace: catalog
+    pool: memory
+    replicas: 2
+    usage: { base_cpu_m: 40, cpu_m_per_rps: 22, base_mem_mi: 900 }
+    resources: { req_cpu_m: 300, lim_cpu_m: 1500, req_mem_mi: 1024, lim_mem_mi: 2048 }
+    routes:
+      GET /search:
+        latency_ms: { p50: 38, p95: 140 }
+        errors: ["IndexUnavailable: shard 2 not ready"]
+        calls:
+          - { to: redis }
+          - { to: postgres }
+
+  pricing:
+    namespace: catalog
+    replicas: 2
+    routes:
+      GET /prices/{id}:
+        latency_ms: { p50: 3, p95: 10 }
+        calls:
+          - { to: redis }
+      POST /quotes:
+        latency_ms: { p50: 18, p95: 55 }
+        calls:
+          - { to: postgres, count: 2 }
+          - { to: redis }
+      POST /promotions/apply:
+        latency_ms: { p50: 24, p95: 80 }
+        client_error_rate: 0.08
+        client_status: 422
+        errors: ["PromotionRuleError: rule evaluation failed"]
+        calls:
+          - { to: postgres, count: 2 }
+
+  recommendations:
+    namespace: catalog
+    pool: memory
+    replicas: 2
+    usage: { base_cpu_m: 35, cpu_m_per_rps: 30, base_mem_mi: 1100 }
+    resources: { req_cpu_m: 300, lim_cpu_m: 1500, req_mem_mi: 1280, lim_mem_mi: 2560 }
+    routes:
+      GET /recommendations:
+        latency_ms: { p50: 55, p95: 190 }
+        errors: ["ModelNotLoaded: embedding model warming up"]
+        calls:
+          - { to: redis, count: 2 }
+          - { to: catalog, route: "GET /products", p: 0.25, optional: true }
+
+  cart:
+    namespace: commerce
+    replicas: 2
+    routes:
+      GET /carts/{id}:
+        latency_ms: { p50: 6, p95: 20 }
+        calls:
+          - { to: redis }
+      POST /carts/{id}/items:
+        latency_ms: { p50: 12, p95: 38 }
+        client_error_rate: 0.02
+        client_status: 409
+        calls:
+          - { to: redis }
+          - { to: inventory, route: "GET /stock/{id}" }
+          - { to: pricing, route: "GET /prices/{id}" }
+
+  checkout:
+    namespace: commerce
+    replicas: 3
+    resources: { req_cpu_m: 250, lim_cpu_m: 1000, req_mem_mi: 384, lim_mem_mi: 768 }
+    usage: { base_cpu_m: 25, cpu_m_per_rps: 40, base_mem_mi: 300 }
+    routes:
+      POST /checkouts:
+        latency_ms: { p50: 30, p95: 95 }
+        client_error_rate: 0.015
+        client_status: 422
+        errors: ["CheckoutStateError: cart changed during checkout"]
+        calls:
+          - { to: cart, route: "GET /carts/{id}" }
+          - { to: pricing, route: "POST /quotes" }
+          - { to: inventory, route: "POST /reservations" }
+          - { to: payments, route: "POST /charges" }
+          - { to: orders, route: "POST /orders" }
+          - { to: postgres, count: 2 }
+
+  payments:
+    namespace: commerce
+    replicas: 2
+    routes:
+      POST /charges:
+        latency_ms: { p50: 22, p95: 70 }
+        client_error_rate: 0.025
+        client_status: 402
+        errors: ["IdempotencyConflict: charge key reused with different amount"]
+        calls:
+          - { to: payments-provider }
+          - { to: postgres }
+
+  orders:
+    namespace: commerce
+    replicas: 2
+    routes:
+      POST /orders:
+        latency_ms: { p50: 16, p95: 50 }
+        calls:
+          - { to: postgres, count: 3 }
+      GET /orders/{id}:
+        latency_ms: { p50: 8, p95: 25 }
+        client_error_rate: 0.01
+        client_status: 404
+        calls:
+          - { to: redis }
+          - { to: postgres }
+
+  inventory:
+    namespace: commerce
+    replicas: 2
+    routes:
+      GET /stock/{id}:
+        latency_ms: { p50: 3, p95: 10 }
+        calls:
+          - { to: redis }
+      POST /reservations:
+        latency_ms: { p50: 16, p95: 55 }
+        client_error_rate: 0.02
+        client_status: 409
+        errors: ["DeadlockDetected: reservation row lock timeout"]
+        calls:
+          - { to: postgres, count: 2 }
+
+  delivery:
+    namespace: logistics
+    replicas: 2
+    routes:
+      GET /deliveries/{id}:
+        latency_ms: { p50: 14, p95: 45 }
+        calls:
+          - { to: postgres }
+          - { to: maps, p: 0.5, optional: true }
+      POST /deliveries:
+        latency_ms: { p50: 25, p95: 80 }
+        calls:
+          - { to: postgres, count: 2 }
+          - { to: maps }
+
+  notifications:
+    namespace: logistics
+    replicas: 2
+    routes:
+      POST /notifications:
+        latency_ms: { p50: 9, p95: 30 }
+        calls:
+          - { to: postgres }
+
+  order-worker:
+    namespace: logistics
+    replicas: 2
+    routes:
+      order.created:
+        entry: 2.4
+        kind: consumer
+        feature: Checkout
+        latency_ms: { p50: 20, p95: 70 }
+        errors: ["RetryableError: delivery slot service busy"]
+        calls:
+          - { to: postgres, count: 2 }
+          - { to: delivery, route: "POST /deliveries" }
+          - { to: notifications, route: "POST /notifications" }
+
+  notify-worker:
+    namespace: logistics
+    replicas: 1
+    routes:
+      notification.send:
+        entry: 3
+        kind: consumer
+        feature: Order tracking
+        latency_ms: { p50: 6, p95: 20 }
+        calls:
+          - { to: postgres }
+          - { to: sms, p: 0.5, optional: true }
+
+  postgres:
+    namespace: data
+    kind: StatefulSet
+    pool: memory
+    replicas: 1
+    resources: { req_cpu_m: 1000, lim_cpu_m: 2000, req_mem_mi: 4096, lim_mem_mi: 8192 }
+    usage: { base_cpu_m: 120, cpu_m_per_rps: 0.9, base_mem_mi: 3200 }
+    deploys: false
+    image: docker.example/postgres:16.4
+
+  redis:
+    namespace: data
+    kind: StatefulSet
+    pool: memory
+    replicas: 1
+    resources: { req_cpu_m: 250, lim_cpu_m: 1000, req_mem_mi: 1024, lim_mem_mi: 2048 }
+    usage: { base_cpu_m: 30, cpu_m_per_rps: 0.15, base_mem_mi: 620 }
+    deploys: false
+    image: docker.example/redis:7.4

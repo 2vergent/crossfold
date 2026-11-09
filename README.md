@@ -10,11 +10,40 @@ One ClickHouse database holds all of it, so that question is one query instead o
 
 ## Status
 
-Early design. Nothing runs yet. Start with:
+Milestone M0: the data layer. ClickHouse, the schema and a demo data generator run with one command. The API and UI come next; see the [build order](docs/scope.md#build-order).
+
+## Quick start
+
+Requires Docker with Compose.
+
+```bash
+cp .env.example .env
+docker compose up -d
+docker compose logs -f generator
+```
+
+The generator backfills 3 days of a simulated grocery delivery platform (about 5 minutes), then keeps writing in real time. Check the result:
+
+```bash
+docker compose run --rm --no-deps generator verify
+```
+
+ClickHouse listens on `127.0.0.1:8123` (user and password from `.env`).
+
+## Docs
 
 - [docs/scope.md](docs/scope.md): what Crossfold does, what v1 includes, and the build order.
 - [docs/schema.md](docs/schema.md): the data contract every collector and the demo generator write to.
-- [docs/generator.md](docs/generator.md): the synthetic data generator behind the public demo.
+- [docs/generator.md](docs/generator.md): the demo data generator, its world, scenarios and controls.
+
+## Development
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/pytest
+.venv/bin/ruff check src tests
+```
 
 ## License
 

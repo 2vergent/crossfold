@@ -1,0 +1,60 @@
+name: crossfold
+
+x-clickhouse-env: &clickhouse-env
+  CLICKHOUSE_HOST: clickhouse
+  CLICKHOUSE_PORT: "8123"
+  CLICKHOUSE_USER: ${CLICKHOUSE_USER:-crossfold}
+  CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-crossfold}
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-crossfold}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-crossfold}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "0"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./deploy/clickhouse/config.d/crossfold.xml:/etc/clickhouse-server/config.d/crossfold.xml:ro
+    ports:
+      - "127.0.0.1:${CLICKHOUSE_HTTP_PORT:-8123}:8123"
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    build: .
+    image: crossfold:dev
+    entrypoint: ["crossfold-migrate"]
+    environment:
+      <<: *clickhouse-env
+      CROSSFOLD_TELEMETRY_RETENTION_DAYS: ${CROSSFOLD_TELEMETRY_RETENTION_DAYS:-3}
+      CROSSFOLD_INFRA_RETENTION_DAYS: ${CROSSFOLD_INFRA_RETENTION_DAYS:-3}
+    depends_on:
+      clickhouse: { condition: service_healthy }
+    restart: "no"
+
+  generator:
+    build: .
+    image: crossfold:dev
+    command: ["run"]
+    environment:
+      <<: *clickhouse-env
+      CROSSFOLD_GEN_SEED: ${CROSSFOLD_GEN_SEED:-42}
+      CROSSFOLD_GEN_TRAFFIC_SCALE: ${CROSSFOLD_GEN_TRAFFIC_SCALE:-1.0}
+      CROSSFOLD_GEN_NOISE: ${CROSSFOLD_GEN_NOISE:-1.0}
+      CROSSFOLD_GEN_DEPLOYS_PER_DAY: ${CROSSFOLD_GEN_DEPLOYS_PER_DAY:-0.6}
+      CROSSFOLD_GEN_SCENARIOS: ${CROSSFOLD_GEN_SCENARIOS:-}
+      CROSSFOLD_GEN_BACKFILL_DAYS: ${CROSSFOLD_GEN_BACKFILL_DAYS:-3}
+      CROSSFOLD_GEN_WORKERS: ${CROSSFOLD_GEN_WORKERS:-4}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+volumes:
+  clickhouse-data:
