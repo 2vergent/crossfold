@@ -65,5 +65,4 @@ Each milestone ends with something that runs.
 
 ## Open decisions
 
-- **License.** Apache-2.0 favours adoption; AGPL-3.0 keeps hosted forks open.
 - **Auth for self-hosters.** GitHub OAuth first; generic OIDC later.

@@ -15,3 +15,7 @@ Early design. Nothing runs yet. Start with:
 - [docs/scope.md](docs/scope.md): what Crossfold does, what v1 includes, and the build order.
 - [docs/schema.md](docs/schema.md): the data contract every collector and the demo generator write to.
 - [docs/generator.md](docs/generator.md): the synthetic data generator behind the public demo.
+
+## License
+
+[Apache-2.0](LICENSE)
