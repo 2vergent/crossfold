@@ -440,6 +440,57 @@ class Verifier:
             f"{clean_deploys} clean deploys",
         )
 
+    def review(self) -> None:
+        """Downtime history, monthly executive summary, efficiency right-sizing, and time travel pinning."""
+        prod = next(c.name for c in self.engine.world.clusters.values() if c.is_production)
+
+        outages = _scalar(
+            self.client,
+            f"SELECT count() FROM {DB}.incident FINAL "
+            "WHERE cluster = {c:String} AND severity IN ('critical', 'major')",
+            c=prod,
+        )
+        self.add("downtime outages tracked", outages > 0, f"{outages} major/critical outages")
+
+        pods_with_usage = _scalar(
+            self.client,
+            f"SELECT count(DISTINCT workload) FROM {DB}.pod_usage_5m FINAL "
+            "WHERE cluster = {c:String} AND req_cpu_m > 0",
+            c=prod,
+        )
+        self.add(
+            "workload efficiency profiles populated",
+            pods_with_usage >= 10,
+            f"{pods_with_usage} workloads analyzed",
+        )
+
+        excess_cpu = _scalar(
+            self.client,
+            f"SELECT sum(req_cpu_m - cpu_avg_m) FROM {DB}.pod_usage_5m FINAL "
+            "WHERE cluster = {c:String} AND req_cpu_m > 0",
+            c=prod,
+        )
+        self.add(
+            "excess capacity and right-sizing opportunity measured",
+            excess_cpu > 0,
+            f"{int(excess_cpu / 1000)} CPU cores over-provisioned",
+        )
+
+        t_yesterday = self.t1 - 86400
+        yesterday_reqs = _scalar(
+            self.client,
+            f"SELECT sum(requests) FROM {DB}.txn_1m FINAL WHERE cluster = {{c:String}} "
+            "AND m >= toDateTime({t0:UInt32}) AND m < toDateTime({t1:UInt32})",
+            c=prod,
+            t0=t_yesterday - 3600,
+            t1=t_yesterday,
+        )
+        self.add(
+            "time travel pinning shows historical system state",
+            yesterday_reqs > 1000,
+            f"{int(yesterday_reqs)} reqs at pinned moment",
+        )
+
     def run(self) -> list[Check]:
         self.completeness()
         self.integrity()
@@ -448,6 +499,7 @@ class Verifier:
         self.incidents()
         self.product_map()
         self.delivery()
+        self.review()
         return self.checks
 
 

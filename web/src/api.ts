@@ -381,3 +381,95 @@ export interface ReleaseDetailData {
     p95: number;
   }[];
 }
+
+export interface DowntimeData {
+  window: ViewWindow;
+  period_days: number;
+  sla: {
+    target_pct: number;
+    actual_pct: number;
+    total_outage_minutes: number;
+    incident_count: number;
+    mttr_minutes: number;
+  };
+  services: {
+    service: string;
+    downtime_minutes: number;
+    uptime_pct: number;
+  }[];
+  outages: {
+    id: string;
+    service: string;
+    severity: string;
+    status: string;
+    root_kind: string;
+    root_summary: string;
+    started_at: number;
+    ended_at: number;
+    duration_seconds: number;
+    affected_services: string[];
+    affected_routes: string[];
+  }[];
+}
+
+export interface MonthlySummaryData {
+  window: ViewWindow;
+  traffic: {
+    total_requests: number;
+    total_failed: number;
+    error_rate: number;
+    p95: number;
+    avg_rps: number;
+  };
+  delivery: {
+    total_deploys: number;
+    clean_deploys: number;
+    regressions: number;
+    rollbacks: number;
+    success_rate: number;
+  };
+  root_causes: {
+    kind: string;
+    count: number;
+    avg_duration_minutes: number;
+  }[];
+  slowest_routes: {
+    service: string;
+    route: string;
+    requests: number;
+    p95: number;
+  }[];
+}
+
+export interface EfficiencyData {
+  window: ViewWindow;
+  totals: {
+    requested_cpu_cores: number;
+    p95_used_cpu_cores: number;
+    cpu_utilization_pct: number;
+    requested_mem_gb: number;
+    p95_used_mem_gb: number;
+    mem_utilization_pct: number;
+    estimated_monthly_savings_usd: number;
+  };
+  workloads: {
+    namespace: string;
+    workload: string;
+    pods: number;
+    current: {
+      req_cpu_m: number;
+      req_mem_mi: number;
+    };
+    observed: {
+      p95_cpu_m: number;
+      peak_cpu_m: number;
+      p95_mem_mi: number;
+      peak_mem_mi: number;
+    };
+    recommended: {
+      req_cpu_m: number;
+      req_mem_mi: number;
+    };
+    monthly_savings_usd: number;
+  }[];
+}

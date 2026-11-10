@@ -134,3 +134,89 @@ def test_releases_endpoint():
         assert data["releases"][0]["service"] == "payments"
         assert data["releases"][0]["assessment"]["status"] == "regression"
         assert data["summary"]["regressions"] == 1
+
+
+def test_downtime_endpoint():
+    app = create_app()
+    client = TestClient(app)
+
+    with (
+        patch("crossfold.api.core.known_clusters", return_value=[("harbor-prod", "production")]),
+        patch("crossfold.api.review.rows") as mock_rows,
+    ):
+        mock_rows.return_value = [
+            {
+                "id": "inc-1",
+                "origin_service": "payments",
+                "severity": "critical",
+                "status": "resolved",
+                "root_kind": "deploy",
+                "root_summary": "payments bad deploy",
+                "started_at": 1000,
+                "ended_at": 1600,
+                "affected_services": ["payments", "checkout"],
+                "affected_routes": ["POST /charges"],
+            }
+        ]
+        response = client.get("/api/downtime?cluster=harbor-prod")
+        assert response.status_code == 200
+        data = response.json()
+        assert "sla" in data
+        assert data["sla"]["incident_count"] == 1
+        assert len(data["outages"]) == 1
+
+
+def test_monthly_endpoint():
+    app = create_app()
+    client = TestClient(app)
+
+    with (
+        patch("crossfold.api.core.known_clusters", return_value=[("harbor-prod", "production")]),
+        patch("crossfold.api.review.one") as mock_one,
+        patch("crossfold.api.review.rows") as mock_rows,
+    ):
+        mock_one.side_effect = [
+            {"total_requests": 1000000, "total_failed": 2000, "error_rate": 0.002, "p95": 120.0},
+            {"total_deploys": 15, "clean_deploys": 13, "regressions": 2, "rollbacks": 1},
+        ]
+        mock_rows.side_effect = [
+            [{"root_kind": "deploy", "count": 2, "avg_duration_s": 1200}],
+            [{"service": "checkout", "route": "POST /checkout", "req": 5000, "p95": 850.0}],
+        ]
+        response = client.get("/api/monthly?cluster=harbor-prod")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["traffic"]["total_requests"] == 1000000
+        assert data["delivery"]["regressions"] == 2
+        assert len(data["root_causes"]) == 1
+
+
+def test_efficiency_endpoint():
+    app = create_app()
+    client = TestClient(app)
+
+    with (
+        patch("crossfold.api.core.known_clusters", return_value=[("harbor-prod", "production")]),
+        patch("crossfold.api.review.rows") as mock_rows,
+    ):
+        mock_rows.return_value = [
+            {
+                "namespace": "default",
+                "workload": "checkout",
+                "pods": 3,
+                "req_cpu_m": 500.0,
+                "p95_cpu_m": 50.0,
+                "peak_cpu_m": 80.0,
+                "req_mem_mi": 1024.0,
+                "p95_mem_mi": 300.0,
+                "peak_mem_mi": 350.0,
+            }
+        ]
+        response = client.get("/api/efficiency?cluster=harbor-prod")
+        assert response.status_code == 200
+        data = response.json()
+        assert "totals" in data
+        assert len(data["workloads"]) == 1
+        assert data["workloads"][0]["workload"] == "checkout"
+        assert data["workloads"][0]["recommended"]["req_cpu_m"] < 500
+

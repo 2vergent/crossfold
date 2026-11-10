@@ -11,6 +11,7 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
       { to: "/features", label: "Features", icon: "❖" },
       { to: "/incidents", label: "Incidents", icon: "⚠" },
       { to: "/errors", label: "Errors", icon: "✕" },
+      { to: "/downtime", label: "Downtime", icon: "⏱" },
       { to: "/changes", label: "Changes", icon: "⇪" },
     ],
   },
@@ -18,6 +19,13 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
     group: "Delivery",
     items: [
       { to: "/releases", label: "Releases", icon: "⎈" },
+    ],
+  },
+  {
+    group: "Review",
+    items: [
+      { to: "/monthly", label: "Monthly Summary", icon: "▤" },
+      { to: "/efficiency", label: "Efficiency", icon: "⚡" },
     ],
   },
   {

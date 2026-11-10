@@ -5,10 +5,13 @@ import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { Empty } from "./components/ui";
 import Changes from "./pages/Changes";
+import Downtime from "./pages/Downtime";
+import Efficiency from "./pages/Efficiency";
 import Errors from "./pages/Errors";
 import Features, { FeatureDetail } from "./pages/Features";
 import Incidents, { IncidentDetail } from "./pages/Incidents";
 import { Namespaces, NodeDetail, Nodes, PodDetail, Pods } from "./pages/Infra";
+import Monthly from "./pages/Monthly";
 import Overview from "./pages/Overview";
 import { ReleasesPage } from "./pages/Releases";
 import RoutesPage, { RouteDetail, Trace } from "./pages/Routes";
@@ -33,8 +36,11 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/incidents" element={<Incidents />} />
             <Route path="/incidents/:id" element={<IncidentDetail />} />
             <Route path="/errors" element={<Errors />} />
+            <Route path="/downtime" element={<Downtime />} />
             <Route path="/releases" element={<ReleasesPage />} />
             <Route path="/releases/:service/:release" element={<ReleasesPage />} />
+            <Route path="/monthly" element={<Monthly />} />
+            <Route path="/efficiency" element={<Efficiency />} />
             <Route path="/changes" element={<Changes />} />
             <Route path="/services" element={<Services />} />
             <Route path="/services/:name" element={<ServiceDetail />} />
