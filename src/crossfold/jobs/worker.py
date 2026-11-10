@@ -10,6 +10,7 @@ from clickhouse_connect.driver.client import Client
 from crossfold.db.migrate import wait_for_clickhouse
 from crossfold.jobs import Watermarks, clusters, data_bounds
 from crossfold.jobs.incidents import run_incidents
+from crossfold.jobs.product_map import run_feature_rollups
 from crossfold.jobs.rollups import run_rollups
 
 log = logging.getLogger("crossfold.worker")
@@ -41,6 +42,7 @@ def catch_up(client: Client, now: int) -> dict[str, int]:
         for a in range(start, end, ROLLUP_CHUNK_S):
             b = min(a + ROLLUP_CHUNK_S, end)
             run_rollups(client, cluster, a, b)
+            run_feature_rollups(client, cluster, a, b)
             marks.set("rollups", cluster, b)
             done["rollups"] += 1
             if end - a > ROLLUP_CHUNK_S:

@@ -357,12 +357,42 @@ class Verifier:
         per_day = len(extra) * 86400 / (self.t1 - self.t0)
         self.add("incidents without a planned cause", per_day <= 1, f"{len(extra)} ({per_day:.1f} per day)")
 
+    def product_map(self) -> None:
+        """Features receive trace attribution and downstream failures surface as degraded features."""
+        prod = next(c.name for c in self.engine.world.clusters.values() if c.is_production)
+        if not self.client.command(f"EXISTS TABLE {DB}.feature_1m"):
+            return
+
+        features_count = _scalar(
+            self.client,
+            f"SELECT count(DISTINCT feature) FROM {DB}.feature_1m WHERE cluster = {{c:String}}",
+            c=prod,
+        )
+        self.add("product map features populated", features_count >= 5, f"{features_count} features")
+
+        checkout_errors = _scalar(
+            self.client,
+            f"""
+            SELECT sum(failed) FROM {DB}.feature_1m
+            WHERE cluster = {{c:String}} AND feature = 'Checkout'
+              AND m >= toDateTime({{t0:UInt32}}) AND m < toDateTime({{t1:UInt32}})""",
+            c=prod,
+            t0=self.t0,
+            t1=self.t1,
+        )
+        self.add(
+            "downstream failure breaks user-facing Checkout feature",
+            checkout_errors > 0,
+            f"{int(checkout_errors)} failed checkout requests",
+        )
+
     def run(self) -> list[Check]:
         self.completeness()
         self.integrity()
         self.shape()
         self.scenarios()
         self.incidents()
+        self.product_map()
         return self.checks
 
 

@@ -5,10 +5,12 @@ import { fmtFull, fmtTime, tzName } from "../format";
 
 const NAV: { group: string; items: { to: string; label: string; icon: string }[] }[] = [
   {
-    group: "Explain",
+    group: "Health & Product",
     items: [
       { to: "/", label: "Overview", icon: "◎" },
+      { to: "/features", label: "Features", icon: "❖" },
       { to: "/incidents", label: "Incidents", icon: "⚠" },
+      { to: "/errors", label: "Errors", icon: "✕" },
       { to: "/changes", label: "Changes", icon: "⇪" },
     ],
   },

@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from crossfold.api.core import Window, rows, window
 from crossfold.api.services import traffic_series
+from crossfold.jobs.product_map import get_feature_downstream_map
 
 router = APIRouter()
 
@@ -15,6 +16,12 @@ OPEN_GRACE_S = 300  # an incident whose last symptom is this recent counts as on
 def _incident(r: dict, at: int) -> dict:
     """Shape an incident row as of `at`: anything still showing symptoms near `at` is open."""
     ongoing = r["ended_at"] >= at - OPEN_GRACE_S
+    downstream_map = get_feature_downstream_map()
+    affected_svcs = set(r.get("affected_services", []))
+    if r.get("origin_service"):
+        affected_svcs.add(r["origin_service"])
+    affected_features = sorted([feat for feat, svcs in downstream_map.items() if any(s in svcs for s in affected_svcs)])
+
     return {
         "id": r["id"],
         "started_at": r["started_at"],
@@ -26,6 +33,7 @@ def _incident(r: dict, at: int) -> dict:
         "origin_kind": r["origin_kind"],
         "origin": r["origin_service"],
         "affected_services": r["affected_services"],
+        "affected_features": affected_features,
         "affected_routes": r["affected_routes"],
         "root_kind": r["root_kind"],
         "root_summary": r["root_summary"],

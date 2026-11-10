@@ -5,6 +5,8 @@ import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { Empty } from "./components/ui";
 import Changes from "./pages/Changes";
+import Errors from "./pages/Errors";
+import Features, { FeatureDetail } from "./pages/Features";
 import Incidents, { IncidentDetail } from "./pages/Incidents";
 import { Namespaces, NodeDetail, Nodes, PodDetail, Pods } from "./pages/Infra";
 import Overview from "./pages/Overview";
@@ -25,8 +27,11 @@ createRoot(document.getElementById("root")!).render(
         <Layout>
           <Routes>
             <Route path="/" element={<Overview />} />
+            <Route path="/features" element={<Features />} />
+            <Route path="/features/:name" element={<FeatureDetail />} />
             <Route path="/incidents" element={<Incidents />} />
             <Route path="/incidents/:id" element={<IncidentDetail />} />
+            <Route path="/errors" element={<Errors />} />
             <Route path="/changes" element={<Changes />} />
             <Route path="/services" element={<Services />} />
             <Route path="/services/:name" element={<ServiceDetail />} />

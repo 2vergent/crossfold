@@ -236,3 +236,79 @@ export interface K8sEvent {
   message: string;
   count: number;
 }
+
+export interface FeatureSubMeta {
+  feature: string;
+  name: string;
+  display_name: string;
+  description: string;
+}
+
+export interface FeatureItem {
+  name: string;
+  display_name: string;
+  description: string;
+  team: string;
+  status: "healthy" | "degraded" | "down";
+  sub_features: FeatureSubMeta[];
+  downstream_services: string[];
+  incidents: {
+    id: string;
+    severity: string;
+    origin: string;
+    origin_kind: string;
+    affected_services: string[];
+    root_kind: string;
+    root_summary: string;
+  }[];
+  now: {
+    rps: number | null;
+    error_rate: number | null;
+    p95: number | null;
+  };
+  yesterday: {
+    rps: number | null;
+    error_rate: number | null;
+    p95: number | null;
+  };
+}
+
+export interface FeatureDetailData {
+  name: string;
+  display_name: string;
+  description: string;
+  team: string;
+  downstream_services: string[];
+  sub_features: {
+    name: string;
+    rps: number | null;
+    error_rate: number | null;
+    p95: number | null;
+  }[];
+  routes: {
+    service: string;
+    method: string;
+    route: string;
+    sub_feature: string;
+  }[];
+  series: {
+    t: number;
+    rps: number | null;
+    error_rate: number | null;
+    p95: number | null;
+  }[];
+}
+
+export interface AppErrorItem {
+  fingerprint: string;
+  title: string;
+  level: string;
+  service: string;
+  release: string;
+  route: string;
+  events: number;
+  users: number;
+  first_seen: number;
+  last_seen: number;
+  impacted_features: string[];
+}
