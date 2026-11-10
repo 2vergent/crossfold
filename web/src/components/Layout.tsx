@@ -15,6 +15,12 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
     ],
   },
   {
+    group: "Delivery",
+    items: [
+      { to: "/releases", label: "Releases", icon: "⎈" },
+    ],
+  },
+  {
     group: "Applications",
     items: [
       { to: "/services", label: "Services", icon: "◇" },

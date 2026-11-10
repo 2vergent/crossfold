@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from crossfold.api import errors, features, incidents, infra, overview, services
+from crossfold.api import errors, features, incidents, infra, overview, releases, services
 from crossfold.api.core import client, known_clusters, one
 
 UI_DIR = Path(os.environ.get("CROSSFOLD_UI_DIR", Path(__file__).resolve().parents[1] / "ui"))
@@ -17,7 +17,7 @@ UI_DIR = Path(os.environ.get("CROSSFOLD_UI_DIR", Path(__file__).resolve().parent
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Crossfold", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
-    for module in (overview, services, infra, incidents, features, errors):
+    for module in (overview, services, infra, incidents, features, errors, releases):
         app.include_router(module.router, prefix="/api")
 
     @app.get("/api/health")

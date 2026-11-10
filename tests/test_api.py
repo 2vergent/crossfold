@@ -84,3 +84,53 @@ def test_errors_endpoint():
         assert len(data["errors"]) == 1
         assert data["errors"][0]["service"] == "payments"
         assert "impacted_features" in data["errors"][0]
+
+
+def test_releases_endpoint():
+    app = create_app()
+    client = TestClient(app)
+
+    with (
+        patch("crossfold.api.core.known_clusters", return_value=[("harbor-prod", "production")]),
+        patch("crossfold.api.releases.rows") as mock_rows,
+        patch("crossfold.api.releases.one") as mock_one,
+    ):
+        mock_one.return_value = {"total": 1, "regressions": 1, "reverted": 1, "clean": 0}
+        mock_rows.return_value = [
+            {
+                "cluster": "harbor-prod",
+                "service": "payments",
+                "release": "2026.11.09-1",
+                "image": "registry.example/harbor/payments:2026.11.09-1",
+                "deployed_at": 1000,
+                "finished_at": 2000,
+                "replaced_release": "2026.11.05-1",
+                "reverted_at": 2000,
+                "status": "reverted",
+                "git_commit": "a1b2c3d4",
+                "git_pr": 142,
+                "git_branch": "main",
+                "git_author": "priya.nair",
+                "git_title": "refactor(payments): update checkout payment intent pipeline",
+                "status_assessment": "regression",
+                "score": 0.85,
+                "baseline_requests": 10000.0,
+                "baseline_error_rate": 0.005,
+                "baseline_p95": 780.0,
+                "release_requests": 500.0,
+                "release_error_rate": 0.05,
+                "release_p95": 1650.0,
+                "error_factor": 10.0,
+                "p95_factor": 2.1,
+                "summary": "p95 latency increased 2.1x",
+                "reasons": ["p95 latency increased 2.1x"],
+                "incident_id": "inc-123",
+            }
+        ]
+        response = client.get("/api/releases?cluster=harbor-prod")
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data["releases"]) == 1
+        assert data["releases"][0]["service"] == "payments"
+        assert data["releases"][0]["assessment"]["status"] == "regression"
+        assert data["summary"]["regressions"] == 1

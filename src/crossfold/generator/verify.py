@@ -386,6 +386,60 @@ class Verifier:
             f"{int(checkout_errors)} failed checkout requests",
         )
 
+    def delivery(self) -> None:
+        """Deploys detected, GitHub enriched, bad deploys flagged as regressions, clean ones as clean."""
+        prod = next(c.name for c in self.engine.world.clusters.values() if c.is_production)
+        if not self.client.command(f"EXISTS TABLE {DB}.deploy"):
+            return
+
+        deploys_count = _scalar(
+            self.client,
+            f"SELECT count() FROM {DB}.deploy FINAL WHERE cluster = {{c:String}}",
+            c=prod,
+        )
+        self.add("deploys detected in cluster", deploys_count >= 10, f"{deploys_count} deploys")
+
+        github_enriched = _scalar(
+            self.client,
+            f"SELECT countIf(git_commit != '' AND git_pr > 0 AND git_author != '') "
+            f"FROM {DB}.deploy FINAL WHERE cluster = {{c:String}}",
+            c=prod,
+        )
+        self.add(
+            "deploys enriched with GitHub commit and PR",
+            github_enriched == deploys_count and deploys_count > 0,
+            f"{github_enriched}/{deploys_count} enriched",
+        )
+
+        bad_payments = _scalar(
+            self.client,
+            f"SELECT countIf(status_assessment = 'regression') FROM {DB}.deploy FINAL "
+            "WHERE cluster = {c:String} AND service = 'payments' AND release = '2026.11.09-1'",
+            c=prod,
+        )
+        self.add("bad deploy payments 2026.11.09-1 flagged as regression", bad_payments > 0, "regression flagged")
+
+        bad_web_bff = _scalar(
+            self.client,
+            f"SELECT countIf(status_assessment = 'regression') FROM {DB}.deploy FINAL "
+            "WHERE cluster = {c:String} AND service = 'web-bff' AND release = '2026.11.10-1'",
+            c=prod,
+        )
+        self.add("bad deploy web-bff 2026.11.10-1 flagged as regression", bad_web_bff > 0, "regression flagged")
+
+        clean_deploys = _scalar(
+            self.client,
+            f"SELECT countIf(status_assessment = 'clean') FROM {DB}.deploy FINAL "
+            "WHERE cluster = {c:String} AND service IN ('cart', 'catalog', 'orders') "
+            "AND release = '2026.11.09-1'",
+            c=prod,
+        )
+        self.add(
+            "clean deploys marked clean without false regression",
+            clean_deploys >= 2,
+            f"{clean_deploys} clean deploys",
+        )
+
     def run(self) -> list[Check]:
         self.completeness()
         self.integrity()
@@ -393,6 +447,7 @@ class Verifier:
         self.scenarios()
         self.incidents()
         self.product_map()
+        self.delivery()
         return self.checks
 
 

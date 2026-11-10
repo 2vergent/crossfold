@@ -10,6 +10,7 @@ import Features, { FeatureDetail } from "./pages/Features";
 import Incidents, { IncidentDetail } from "./pages/Incidents";
 import { Namespaces, NodeDetail, Nodes, PodDetail, Pods } from "./pages/Infra";
 import Overview from "./pages/Overview";
+import { ReleasesPage } from "./pages/Releases";
 import RoutesPage, { RouteDetail, Trace } from "./pages/Routes";
 import Services, { ServiceDetail } from "./pages/Services";
 import "./styles.css";
@@ -32,6 +33,8 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/incidents" element={<Incidents />} />
             <Route path="/incidents/:id" element={<IncidentDetail />} />
             <Route path="/errors" element={<Errors />} />
+            <Route path="/releases" element={<ReleasesPage />} />
+            <Route path="/releases/:service/:release" element={<ReleasesPage />} />
             <Route path="/changes" element={<Changes />} />
             <Route path="/services" element={<Services />} />
             <Route path="/services/:name" element={<ServiceDetail />} />

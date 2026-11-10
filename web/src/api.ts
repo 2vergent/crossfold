@@ -312,3 +312,72 @@ export interface AppErrorItem {
   last_seen: number;
   impacted_features: string[];
 }
+
+export interface DeploySummary {
+  total: number;
+  regressions: number;
+  reverted: number;
+  clean: number;
+}
+
+export interface DeployItem {
+  cluster: string;
+  service: string;
+  release: string;
+  image: string;
+  deployed_at: number;
+  finished_at: number | null;
+  duration_seconds: number;
+  replaced_release: string | null;
+  reverted_at: number | null;
+  status: "active" | "replaced" | "reverted";
+  git: {
+    commit: string;
+    pr: number;
+    branch: string;
+    author: string;
+    title: string;
+  };
+  assessment: {
+    status: "clean" | "regression" | "insufficient_data";
+    score: number;
+    baseline_requests: number;
+    baseline_error_rate: number;
+    baseline_p95: number;
+    release_requests: number;
+    release_error_rate: number;
+    release_p95: number;
+    error_factor: number;
+    p95_factor: number;
+    summary: string;
+    reasons: string[];
+  };
+  incident_id: string | null;
+}
+
+export interface ReleaseDetailData {
+  window: ViewWindow;
+  deploy: DeployItem & {
+    incident?: {
+      id: string;
+      severity: string;
+      status: string;
+      root_summary: string;
+      evidence: unknown[];
+    } | null;
+  };
+  routes: {
+    route: string;
+    method: string;
+    requests: number;
+    failed: number;
+    error_rate: number;
+    p95: number;
+  }[];
+  series: {
+    t: number;
+    requests: number;
+    failed: number;
+    p95: number;
+  }[];
+}
