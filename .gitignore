@@ -22,3 +22,7 @@ data/
 Thumbs.db
 .ruff_cache/
 *.egg-info/
+
+# Built web UI
+src/crossfold/ui/
+web/dist/

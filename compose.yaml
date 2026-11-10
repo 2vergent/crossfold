@@ -56,5 +56,33 @@ services:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
 
+  worker:
+    build: .
+    image: crossfold:dev
+    entrypoint: ["crossfold-worker"]
+    command: ["run"]
+    environment:
+      <<: *clickhouse-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  api:
+    build: .
+    image: crossfold:dev
+    entrypoint: ["crossfold-api"]
+    environment:
+      <<: *clickhouse-env
+    ports:
+      - "127.0.0.1:${CROSSFOLD_PORT:-8080}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
 volumes:
   clickhouse-data:

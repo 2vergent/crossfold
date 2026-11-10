@@ -8,3 +8,6 @@
 docs
 tests
 deploy
+web/node_modules
+web/dist
+src/crossfold/ui

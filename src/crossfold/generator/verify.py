@@ -11,6 +11,15 @@ from crossfold.generator.config import GeneratorConfig
 from crossfold.generator.engine import Engine
 
 SETTLE_S = 180  # ignore the newest minutes, which may still be in flight
+# Planned events that should become incidents, with the root cause the correlator should name.
+INCIDENT_CAUSE = {
+    "bad_deploy": "deploy",
+    "memory_leak": "deploy",
+    "node_pressure": "node",
+    "dependency_slowdown": "dependency",
+    "flag_flip": "change",
+    "retry_storm": "any",
+}
 
 
 @dataclass
@@ -288,11 +297,72 @@ class Verifier:
                         )
                         self.add(f"bad_deploy {service} {pr.release.tag} raises p95", ratio > 1.4, f"p95 x{ratio:.1f}")
 
+    def incidents(self) -> None:
+        """Each impactful planned event should become an incident with the right cause, and little else should."""
+        planner = self.engine.planner
+        prod = next(c.name for c in self.engine.world.clusters.values() if c.is_production)
+        if not self.client.command(f"EXISTS TABLE {DB}.incident"):
+            return
+        rows = self.q(
+            f"""
+            SELECT toUInt32(started_at), toUInt32(ended_at), origin_service, root_kind, root_summary
+            FROM {DB}.incident FINAL WHERE cluster = {{c:String}}
+              AND started_at >= toDateTime({{t0:UInt32}}) AND started_at < toDateTime({{t1:UInt32}})""",
+            c=prod,
+        )
+        # (label, start, end, expected cause, expected origin or "" for any)
+        expected: list[tuple[str, int, int, str, str]] = []
+        d0, d1 = planner.local_date(self.t0), planner.local_date(self.t1)
+        for i in range((d1 - d0).days + 1):
+            day = d0 + timedelta(days=i)
+            for s in planner.scenarios(day):
+                cause = INCIDENT_CAUSE.get(s.kind)
+                if cause is not None and s.cluster in ("*", prod):
+                    origin = {"node_pressure": s.node, "retry_storm": s.callee, "flag_flip": s.service}.get(s.kind, "")
+                    label = f"{s.kind} {s.node or s.external or s.service}"
+                    expected.append((label, int(s.start), int(s.end), cause, origin))
+            for service, planned in planner.releases(day).items():
+                for pr in planned:
+                    defect = pr.release.defect
+                    if defect and pr.prod_ts and defect.kind in INCIDENT_CAUSE:
+                        end = pr.prod_ts + pr.rollback_after_s
+                        label = f"{defect.kind} {service} {pr.release.tag}"
+                        expected.append((label, int(pr.prod_ts), int(end), INCIDENT_CAUSE[defect.kind], service))
+        matched: set[int] = set()
+        for label, start, end, cause, origin in expected:
+            if not (self.t0 <= start and end + 1800 <= self.t1):
+                continue
+            hit = next(
+                (
+                    i
+                    for i, (s, e, who, kind, _) in enumerate(rows)
+                    if i not in matched
+                    and s <= end + 600
+                    and start - 600 <= e
+                    and (cause == "any" or kind == cause)
+                    and (not origin or who == origin)
+                ),
+                None,
+            )
+            if hit is None:
+                self.add(f"incident for {label}", False, f"no incident with cause {cause}")
+                continue
+            matched.add(hit)
+            self.add(f"incident for {label}", True, rows[hit][4][:70])
+        extra = [
+            r
+            for i, r in enumerate(rows)
+            if i not in matched and not any(s - 600 <= r[0] <= e + 1800 for _, s, e, _, _ in expected)
+        ]
+        per_day = len(extra) * 86400 / (self.t1 - self.t0)
+        self.add("incidents without a planned cause", per_day <= 1, f"{len(extra)} ({per_day:.1f} per day)")
+
     def run(self) -> list[Check]:
         self.completeness()
         self.integrity()
         self.shape()
         self.scenarios()
+        self.incidents()
         return self.checks
 
 
