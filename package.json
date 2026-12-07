@@ -9,6 +9,7 @@
     "dev": "pnpm --filter @crossfold/work-management-api dev",
     "dev:web": "pnpm --filter @crossfold/web dev",
     "build": "pnpm --recursive --if-present run build",
+    "test:integration": "node scripts/test-integration.mjs",
     "db:up": "docker compose up -d db",
     "db:migrate": "pnpm --filter @crossfold/work-management-api db:migrate"
   }

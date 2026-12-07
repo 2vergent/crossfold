@@ -42,6 +42,25 @@ The database is published on host port `5433` because `5432` is already in use o
 
 `pnpm db:up` starts PostgreSQL with a named Docker volume. Stopping the container preserves the data. Do not use `docker compose down -v` unless you intentionally want to delete the local database.
 
+## Integration tests
+
+The API integration suite runs against PostgreSQL through Fastify's in-process HTTP injector. It applies migrations, then clears lifecycle tables in its target database before and after the suite. The runner refuses to proceed unless the database name ends in `_test`; never point `TEST_DATABASE_URL` at your development or production database.
+
+Create the dedicated local database once:
+
+```powershell
+docker compose exec db psql -U crossfold -d postgres -c "CREATE DATABASE crossfold_test;"
+```
+
+Set the test URL and run the suite from the repository root:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgres://crossfold:crossfold_local_dev@localhost:5433/crossfold_test"
+pnpm test:integration
+```
+
+Update the URL credentials/port to match `.env` if you changed the local database settings. The suite does not read or modify the normal `crossfold` development database.
+
 ## API routes
 
 | Method | Path | Purpose |
@@ -69,6 +88,6 @@ Creation endpoints accept JSON. For example:
 }
 ```
 
-See [the implementation plan](docs/implementation/plan.md), [the initial database design](docs/architecture/initial-database-design.md), and the [backend scope decision](docs/adr/0003-initial-backend-scope.md).
+See [the implementation plan](docs/implementation/plan.md), [the lifecycle integration test plan](docs/implementation/lifecycle-test-plan.md), [the initial database design](docs/architecture/initial-database-design.md), and the [backend scope decision](docs/adr/0003-initial-backend-scope.md).
 
 The web UI's implementation checklist is in [the web plan](docs/implementation/web-plan.md). Build both apps with `pnpm build`.

@@ -137,4 +137,4 @@ Keep SQL in the route module for simple reads/writes. Keep the multi-step alloca
 - The frontend is a separate app and is tracked in [the web UI plan](web-plan.md).
 - No automatic schema migration on API startup; apply migrations explicitly.
 - No application Dockerfile yet; Docker Desktop is used for the local PostgreSQL service.
-- No test suite is added as part of this implementation pass.
+- PostgreSQL integration coverage for the first lifecycle is tracked in [the lifecycle test plan](lifecycle-test-plan.md).

@@ -5,8 +5,8 @@ import { ApiError } from './errors.js';
 import { registerAssetRoutes } from './modules/asset-management/assets.js';
 import { registerEmployeeRoutes } from './modules/work-management/employees.js';
 
-export function buildApp() {
-  const app = Fastify({ logger: true });
+export function buildApp(options: { logger?: boolean } = {}) {
+  const app = Fastify({ logger: options.logger ?? true });
 
   app.addHook('onClose', async () => {
     await pool.end();
