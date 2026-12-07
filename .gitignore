@@ -1,28 +1,9 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-.pytest_cache/
-
-# Node
 node_modules/
 dist/
-
-# Local config and data
+coverage/
 .env
 .env.*
 !.env.example
-secrets.json
-data/
-
-# Editors and OS
-.vscode/
-.idea/
+.pnpm-store/
 .DS_Store
 Thumbs.db
-.ruff_cache/
-*.egg-info/
-
-# Built web UI
-src/crossfold/ui/
-web/dist/

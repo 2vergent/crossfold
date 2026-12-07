@@ -1,88 +1,20 @@
-name: crossfold
-
-x-clickhouse-env: &clickhouse-env
-  CLICKHOUSE_HOST: clickhouse
-  CLICKHOUSE_PORT: "8123"
-  CLICKHOUSE_USER: ${CLICKHOUSE_USER:-crossfold}
-  CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-crossfold}
-
 services:
-  clickhouse:
-    image: clickhouse/clickhouse-server:24.8
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
     environment:
-      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-crossfold}
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-crossfold}
-      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "0"
+      POSTGRES_DB: ${POSTGRES_DB:?Copy .env.example to .env first}
+      POSTGRES_USER: ${POSTGRES_USER:?Copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
-      - clickhouse-data:/var/lib/clickhouse
-      - ./deploy/clickhouse/config.d/crossfold.xml:/etc/clickhouse-server/config.d/crossfold.xml:ro
-    ports:
-      - "127.0.0.1:${CLICKHOUSE_HTTP_PORT:-8123}:8123"
-    ulimits:
-      nofile: { soft: 262144, hard: 262144 }
+      - postgres_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
-      timeout: 3s
-      retries: 30
-    restart: unless-stopped
-
-  migrate:
-    build: .
-    image: crossfold:dev
-    entrypoint: ["crossfold-migrate"]
-    environment:
-      <<: *clickhouse-env
-      CROSSFOLD_TELEMETRY_RETENTION_DAYS: ${CROSSFOLD_TELEMETRY_RETENTION_DAYS:-3}
-      CROSSFOLD_INFRA_RETENTION_DAYS: ${CROSSFOLD_INFRA_RETENTION_DAYS:-3}
-    depends_on:
-      clickhouse: { condition: service_healthy }
-    restart: "no"
-
-  generator:
-    build: .
-    image: crossfold:dev
-    command: ["run"]
-    environment:
-      <<: *clickhouse-env
-      CROSSFOLD_GEN_SEED: ${CROSSFOLD_GEN_SEED:-42}
-      CROSSFOLD_GEN_TRAFFIC_SCALE: ${CROSSFOLD_GEN_TRAFFIC_SCALE:-1.0}
-      CROSSFOLD_GEN_NOISE: ${CROSSFOLD_GEN_NOISE:-1.0}
-      CROSSFOLD_GEN_DEPLOYS_PER_DAY: ${CROSSFOLD_GEN_DEPLOYS_PER_DAY:-0.6}
-      CROSSFOLD_GEN_SCENARIOS: ${CROSSFOLD_GEN_SCENARIOS:-}
-      CROSSFOLD_GEN_BACKFILL_DAYS: ${CROSSFOLD_GEN_BACKFILL_DAYS:-3}
-      CROSSFOLD_GEN_WORKERS: ${CROSSFOLD_GEN_WORKERS:-4}
-    depends_on:
-      migrate: { condition: service_completed_successfully }
-    restart: unless-stopped
-
-  worker:
-    build: .
-    image: crossfold:dev
-    entrypoint: ["crossfold-worker"]
-    command: ["run"]
-    environment:
-      <<: *clickhouse-env
-    depends_on:
-      migrate: { condition: service_completed_successfully }
-    restart: unless-stopped
-
-  api:
-    build: .
-    image: crossfold:dev
-    entrypoint: ["crossfold-api"]
-    environment:
-      <<: *clickhouse-env
-    ports:
-      - "127.0.0.1:${CROSSFOLD_PORT:-8080}:8000"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
-      interval: 10s
       timeout: 5s
-      retries: 5
-    depends_on:
-      migrate: { condition: service_completed_successfully }
-    restart: unless-stopped
+      retries: 10
 
 volumes:
-  clickhouse-data:
+  postgres_data:

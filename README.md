@@ -1,50 +1,74 @@
 # Crossfold
 
-Crossfold reconstructs what happened inside a system by joining evidence that normally lives in separate tools: Kubernetes infrastructure state, application traces and errors, deploys and other changes, and a product map of which routes belong to which user-facing features.
+Crossfold is a systems engineering lab built around realistic business workflows. The first deployable is the Work Management API, with Work Management and Asset Management modules in one app.
 
-It answers questions like:
+## First workflow
 
-> Did checkout's p95 spike because its node was under memory pressure, or because a deploy regressed the payments service it calls?
+Register an employee and an asset, allocate the asset, view the employee's active assets, return it, and inspect the allocation history. PostgreSQL enforces one active allocation per asset, and allocation/return changes are committed atomically with their audit events.
 
-One ClickHouse database holds all of it, so that question is one query instead of four dashboards.
+## Stack
 
-## Status
+- TypeScript on Node.js 22+
+- Fastify 5
+- PostgreSQL 18
+- SQL-first persistence with `pg` and versioned migrations
+- pnpm workspaces
+- Docker Compose for local PostgreSQL
 
-Milestone M0: the data layer. ClickHouse, the schema and a demo data generator run with one command. The API and UI come next; see the [build order](docs/scope.md#build-order).
+## Prerequisites
 
-## Quick start
+- Node.js 22.13 or newer
+- pnpm 11.25.0 (Corepack can provide the pinned version)
+- Docker Desktop with Docker Compose
 
-Requires Docker with Compose.
+## Run locally
 
-```bash
-cp .env.example .env
-docker compose up -d
-docker compose logs -f generator
+From the repository root in PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+pnpm install
+pnpm db:up
+docker compose ps
+pnpm db:migrate
+pnpm dev
 ```
 
-The generator backfills 3 days of a simulated grocery delivery platform (about 5 minutes), then keeps writing in real time. Check the result:
+In a second terminal, run `pnpm dev:web` and open `http://localhost:5173`.
 
-```bash
-docker compose run --rm --no-deps generator verify
+Wait until the `db` service reports healthy before applying migrations. The API listens on `http://localhost:3000`; the health route is `GET /health`.
+
+The database is published on host port `5433` because `5432` is already in use on the current development machine. Change `POSTGRES_HOST_PORT` and the port in `DATABASE_URL` together if needed.
+
+`pnpm db:up` starts PostgreSQL with a named Docker volume. Stopping the container preserves the data. Do not use `docker compose down -v` unless you intentionally want to delete the local database.
+
+## API routes
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | API and database health |
+| `POST` | `/api/v1/employees` | Register an employee |
+| `GET` | `/api/v1/employees/:employeeId` | Retrieve an employee |
+| `GET` | `/api/v1/employees` | List the 100 most recently created employees |
+| `POST` | `/api/v1/assets` | Register an asset |
+| `GET` | `/api/v1/assets/:assetId` | Retrieve an asset and allocation state |
+| `GET` | `/api/v1/assets` | List the 100 most recently created assets |
+| `POST` | `/api/v1/assets/:assetId/allocations` | Allocate an asset to an employee |
+| `POST` | `/api/v1/allocations/:allocationId/return` | Return an allocated asset |
+| `GET` | `/api/v1/employees/:employeeId/assets` | List an employee's active assets |
+| `GET` | `/api/v1/assets/:assetId/allocations` | View allocation history |
+
+Creation endpoints accept JSON. For example:
+
+```json
+{
+  "employeeNumber": "E-1001",
+  "firstName": "Asha",
+  "lastName": "Rao",
+  "email": "asha@example.test"
+}
 ```
 
-ClickHouse listens on `127.0.0.1:8123` (user and password from `.env`).
+See [the implementation plan](docs/implementation/plan.md), [the initial database design](docs/architecture/initial-database-design.md), and the [backend scope decision](docs/adr/0003-initial-backend-scope.md).
 
-## Docs
-
-- [docs/scope.md](docs/scope.md): what Crossfold does, what v1 includes, and the build order.
-- [docs/schema.md](docs/schema.md): the data contract every collector and the demo generator write to.
-- [docs/generator.md](docs/generator.md): the demo data generator, its world, scenarios and controls.
-
-## Development
-
-```bash
-python -m venv .venv
-.venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest
-.venv/bin/ruff check src tests
-```
-
-## License
-
-[Apache-2.0](LICENSE)
+The web UI's implementation checklist is in [the web plan](docs/implementation/web-plan.md). Build both apps with `pnpm build`.
