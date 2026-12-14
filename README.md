@@ -74,6 +74,29 @@ The seed creates synthetic employees, assets, and one active allocation per asse
 
 The command prints the processed row counts, elapsed load time, rows per second, and total storage for the four lifecycle tables before and after the load. Counts are rows in the requested dataset; reruns can include rows that already existed.
 
+## Database experiments
+
+The local Compose service preloads `pg_stat_statements`. After recreating an existing database container with the updated Compose settings, install the extension in the development database once:
+
+```powershell
+docker compose up -d --force-recreate db
+docker compose exec db psql -U crossfold -d crossfold -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;"
+```
+
+Run the connection-pool experiment against a known employee from the seed:
+
+```powershell
+pnpm db:benchmark:pool -- --employee-id 42163b53-9cf0-53a0-9e25-cbca10457cd3
+```
+
+The benchmark issues read-only queries. To start a fresh statistics window for only the current database, run:
+
+```powershell
+docker compose exec db psql -U crossfold -d crossfold -c "SELECT pg_stat_statements_reset(0, (SELECT oid FROM pg_database WHERE datname = current_database()), 0, false);"
+```
+
+Calling `pg_stat_statements_reset()` without filters clears statement statistics across the PostgreSQL instance; see the [PostgreSQL 18 function docs](https://www.postgresql.org/docs/18/pgstatstatements.html). See [the Milestone 3 report](docs/experiments/milestone-3-database-experiments.md) for the measured procedure and results.
+
 ## API routes
 
 | Method | Path | Purpose |

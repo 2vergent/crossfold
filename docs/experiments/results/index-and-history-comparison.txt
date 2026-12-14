@@ -1,0 +1,128 @@
+BEGIN
+Employee active assets: existing indexes enabled
+                                                                            QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=83) (actual time=0.055..0.064 rows=2.00 loops=1)
+   Buffers: shared hit=10
+   ->  Index Scan using asset_allocations_employee_active on asset_allocations aa  (cost=0.29..8.30 rows=1 width=40) (actual time=0.031..0.032 rows=2.00 loops=1)
+         Index Cond: (employee_id = '42163b53-9cf0-53a0-9e25-cbca10457cd3'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=4
+   ->  Index Scan using assets_pkey on assets a  (cost=0.29..8.30 rows=1 width=59) (actual time=0.014..0.014 rows=1.00 loops=2)
+         Index Cond: (id = aa.asset_id)
+         Index Searches: 2
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=314
+ Planning Time: 3.306 ms
+ Execution Time: 0.132 ms
+(14 rows)
+
+SET
+SET
+Employee active assets: index and bitmap scans disabled
+                                                              QUERY PLAN
+--------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=780.26..780.26 rows=1 width=83) (actual time=8.011..8.014 rows=2.00 loops=1)
+   Sort Key: aa.allocated_at DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=393
+   ->  Hash Join  (cost=325.51..780.25 rows=1 width=83) (actual time=1.895..7.904 rows=2.00 loops=1)
+         Hash Cond: (a.id = aa.asset_id)
+         Buffers: shared hit=390
+         ->  Seq Scan on assets a  (cost=0.00..394.80 rows=15980 width=59) (actual time=0.016..3.563 rows=15000.00 loops=1)
+               Buffers: shared hit=235
+         ->  Hash  (cost=325.50..325.50 rows=1 width=40) (actual time=1.850..1.851 rows=2.00 loops=1)
+               Buckets: 1024  Batches: 1  Memory Usage: 9kB
+               Buffers: shared hit=155
+               ->  Seq Scan on asset_allocations aa  (cost=0.00..325.50 rows=1 width=40) (actual time=0.018..1.836 rows=2.00 loops=1)
+                     Filter: ((returned_at IS NULL) AND (employee_id = '42163b53-9cf0-53a0-9e25-cbca10457cd3'::uuid))
+                     Rows Removed by Filter: 14998
+                     Buffers: shared hit=155
+ Planning Time: 0.185 ms
+ Execution Time: 8.158 ms
+(18 rows)
+
+ROLLBACK
+BEGIN
+INSERT 0 1000
+ANALYZE
+Long asset history: existing history index
+                                                                          QUERY PLAN
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=653.22..655.73 rows=1001 width=71) (actual time=3.348..3.385 rows=1001.00 loops=1)
+   Sort Key: aa.allocated_at DESC
+   Sort Method: quicksort  Memory: 111kB
+   Buffers: shared hit=177
+   ->  Hash Join  (cost=422.20..603.34 rows=1001 width=71) (actual time=2.944..3.159 rows=1001.00 loops=1)
+         Hash Cond: (aa.employee_id = e.id)
+         Buffers: shared hit=177
+         ->  Bitmap Heap Scan on asset_allocations aa  (cost=36.04..214.56 rows=1001 width=48) (actual time=0.052..0.126 rows=1001.00 loops=1)
+               Recheck Cond: (asset_id = '30b6ca95-d4fa-54aa-93ca-e540a3d0f3ec'::uuid)
+               Heap Blocks: exact=13
+               Buffers: shared hit=23
+               ->  Bitmap Index Scan on asset_allocations_asset_history  (cost=0.00..35.79 rows=1001 width=0) (actual time=0.045..0.045 rows=1001.00 loops=1)
+                     Index Cond: (asset_id = '30b6ca95-d4fa-54aa-93ca-e540a3d0f3ec'::uuid)
+                     Index Searches: 1
+                     Buffers: shared hit=10
+         ->  Hash  (cost=257.18..257.18 rows=10318 width=39) (actual time=2.825..2.828 rows=10000.00 loops=1)
+               Buckets: 16384  Batches: 1  Memory Usage: 822kB
+               Buffers: shared hit=154
+               ->  Seq Scan on employees e  (cost=0.00..257.18 rows=10318 width=39) (actual time=0.014..1.258 rows=10000.00 loops=1)
+                     Buffers: shared hit=154
+ Planning:
+   Buffers: shared hit=64 read=1
+ Planning Time: 0.854 ms
+ Execution Time: 3.727 ms
+(24 rows)
+
+SET
+SET
+Long asset history: index and bitmap scans disabled
+                                                              QUERY PLAN
+--------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=804.67..807.17 rows=1001 width=71) (actual time=5.748..5.809 rows=1001.00 loops=1)
+   Sort Key: aa.allocated_at DESC
+   Sort Method: quicksort  Memory: 111kB
+   Buffers: shared hit=320
+   ->  Hash Join  (cost=386.15..754.78 rows=1001 width=71) (actual time=3.881..5.399 rows=1001.00 loops=1)
+         Hash Cond: (aa.employee_id = e.id)
+         Buffers: shared hit=320
+         ->  Seq Scan on asset_allocations aa  (cost=0.00..366.00 rows=1001 width=48) (actual time=0.009..1.271 rows=1001.00 loops=1)
+               Filter: (asset_id = '30b6ca95-d4fa-54aa-93ca-e540a3d0f3ec'::uuid)
+               Rows Removed by Filter: 14999
+               Buffers: shared hit=166
+         ->  Hash  (cost=257.18..257.18 rows=10318 width=39) (actual time=3.785..3.786 rows=10000.00 loops=1)
+               Buckets: 16384  Batches: 1  Memory Usage: 822kB
+               Buffers: shared hit=154
+               ->  Seq Scan on employees e  (cost=0.00..257.18 rows=10318 width=39) (actual time=0.009..1.246 rows=10000.00 loops=1)
+                     Buffers: shared hit=154
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.228 ms
+ Execution Time: 6.293 ms
+(20 rows)
+
+SET
+SET
+SET
+Long asset history: forced ordered index scan
+                                                                               QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..1824.81 rows=1001 width=71) (actual time=0.074..1.760 rows=1001.00 loops=1)
+   Buffers: shared hit=3026
+   ->  Index Scan using asset_allocations_asset_history on asset_allocations aa  (cost=0.29..706.01 rows=1001 width=48) (actual time=0.049..0.228 rows=1001.00 loops=1)
+         Index Cond: (asset_id = '30b6ca95-d4fa-54aa-93ca-e540a3d0f3ec'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=23
+   ->  Index Scan using employees_pkey on employees e  (cost=0.29..1.12 rows=1 width=39) (actual time=0.001..0.001 rows=1.00 loops=1001)
+         Index Cond: (id = aa.employee_id)
+         Index Searches: 1001
+         Buffers: shared hit=3003
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.411 ms
+ Execution Time: 1.885 ms
+(14 rows)
+
+ROLLBACK

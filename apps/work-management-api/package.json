@@ -12,7 +12,8 @@
     "start": "node dist/server.js",
     "db:migrate": "node --env-file-if-exists=../../.env --import tsx src/db/migrate.ts",
     "data:seed": "node --env-file-if-exists=../../.env --import tsx src/data/seed.ts",
-    "test:unit": "tsc --noEmit -p tsconfig.test.json && node --import tsx --test test/data-generator.test.ts",
+    "db:benchmark:pool": "node --env-file-if-exists=../../.env --import tsx benchmarks/pool-benchmark.ts",
+    "test:unit": "tsc --noEmit -p tsconfig.test.json && node --import tsx --test test/data-generator.test.ts test/pool-benchmark.test.ts",
     "test:integration": "tsc --noEmit -p tsconfig.test.json && node --import tsx --test test/lifecycle.integration.test.ts"
   },
   "dependencies": {

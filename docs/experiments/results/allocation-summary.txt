@@ -1,0 +1,32 @@
+                                                                      QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=1978.10..2243.26 rows=4 width=48) (actual time=22.865..26.996 rows=4.00 loops=1)
+   Group Key: asset.category
+   Buffers: shared hit=400
+   ->  Sort  (cost=1978.10..2015.97 rows=15150 width=64) (actual time=21.428..22.154 rows=15150.00 loops=1)
+         Sort Key: asset.category, asset.id
+         Sort Method: quicksort  Memory: 1509kB
+         Buffers: shared hit=400
+         ->  Hash Right Join  (cost=577.88..926.15 rows=15150 width=64) (actual time=3.717..7.417 rows=15150.00 loops=1)
+               Hash Cond: (allocation.asset_id = asset.id)
+               Buffers: shared hit=394
+               ->  Seq Scan on asset_allocations allocation  (cost=0.00..308.50 rows=15150 width=56) (actual time=0.011..0.969 rows=15150.00 loops=1)
+                     Buffers: shared hit=157
+               ->  Hash  (cost=388.50..388.50 rows=15150 width=24) (actual time=3.636..3.637 rows=15150.00 loops=1)
+                     Buckets: 16384  Batches: 1  Memory Usage: 968kB
+                     Buffers: shared hit=237
+                     ->  Seq Scan on assets asset  (cost=0.00..388.50 rows=15150 width=24) (actual time=0.009..1.277 rows=15150.00 loops=1)
+                           Buffers: shared hit=237
+ Planning:
+   Buffers: shared hit=260 read=3 dirtied=3
+ Planning Time: 2.223 ms
+ Execution Time: 27.488 ms
+(21 rows)
+
+  category  | asset_count | allocation_count | active_allocations | returned_allocations | active_employees
+------------+-------------+------------------+--------------------+----------------------+------------------
+ Computer   |        3788 |             3788 |               3788 |                    0 |             2525
+ Display    |        3788 |             3788 |               3788 |                    0 |             2525
+ Mobile     |        3787 |             3787 |               3787 |                    0 |             2525
+ Peripheral |        3787 |             3787 |               3787 |                    0 |             2525
+(4 rows)

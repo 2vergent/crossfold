@@ -1,0 +1,189 @@
+Employee active assets run 1
+                                                                            QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=83) (actual time=0.043..0.051 rows=2.00 loops=1)
+   Buffers: shared hit=10
+   ->  Index Scan using asset_allocations_employee_active on asset_allocations aa  (cost=0.29..8.30 rows=1 width=40) (actual time=0.022..0.024 rows=2.00 loops=1)
+         Index Cond: (employee_id = '42163b53-9cf0-53a0-9e25-cbca10457cd3'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=4
+   ->  Index Scan using assets_pkey on assets a  (cost=0.29..8.30 rows=1 width=59) (actual time=0.011..0.011 rows=1.00 loops=2)
+         Index Cond: (id = aa.asset_id)
+         Index Searches: 2
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=354
+ Planning Time: 3.444 ms
+ Execution Time: 0.141 ms
+(14 rows)
+
+Employee active assets run 2
+                                                                            QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=83) (actual time=0.055..0.064 rows=2.00 loops=1)
+   Buffers: shared hit=10
+   ->  Index Scan using asset_allocations_employee_active on asset_allocations aa  (cost=0.29..8.30 rows=1 width=40) (actual time=0.032..0.035 rows=2.00 loops=1)
+         Index Cond: (employee_id = '42163b53-9cf0-53a0-9e25-cbca10457cd3'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=4
+   ->  Index Scan using assets_pkey on assets a  (cost=0.29..8.30 rows=1 width=59) (actual time=0.011..0.011 rows=1.00 loops=2)
+         Index Cond: (id = aa.asset_id)
+         Index Searches: 2
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.357 ms
+ Execution Time: 0.109 ms
+(14 rows)
+
+Employee active assets run 3
+                                                                            QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=83) (actual time=0.040..0.051 rows=2.00 loops=1)
+   Buffers: shared hit=10
+   ->  Index Scan using asset_allocations_employee_active on asset_allocations aa  (cost=0.29..8.30 rows=1 width=40) (actual time=0.019..0.022 rows=2.00 loops=1)
+         Index Cond: (employee_id = '42163b53-9cf0-53a0-9e25-cbca10457cd3'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=4
+   ->  Index Scan using assets_pkey on assets a  (cost=0.29..8.30 rows=1 width=59) (actual time=0.011..0.011 rows=1.00 loops=2)
+         Index Cond: (id = aa.asset_id)
+         Index Searches: 2
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.313 ms
+ Execution Time: 0.098 ms
+(14 rows)
+
+Employee active assets run 4
+                                                                            QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=83) (actual time=0.049..0.060 rows=2.00 loops=1)
+   Buffers: shared hit=10
+   ->  Index Scan using asset_allocations_employee_active on asset_allocations aa  (cost=0.29..8.30 rows=1 width=40) (actual time=0.027..0.030 rows=2.00 loops=1)
+         Index Cond: (employee_id = '42163b53-9cf0-53a0-9e25-cbca10457cd3'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=4
+   ->  Index Scan using assets_pkey on assets a  (cost=0.29..8.30 rows=1 width=59) (actual time=0.011..0.011 rows=1.00 loops=2)
+         Index Cond: (id = aa.asset_id)
+         Index Searches: 2
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.282 ms
+ Execution Time: 0.114 ms
+(14 rows)
+
+Employee active assets run 5
+                                                                            QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=83) (actual time=0.068..0.080 rows=2.00 loops=1)
+   Buffers: shared hit=10
+   ->  Index Scan using asset_allocations_employee_active on asset_allocations aa  (cost=0.29..8.30 rows=1 width=40) (actual time=0.032..0.036 rows=2.00 loops=1)
+         Index Cond: (employee_id = '42163b53-9cf0-53a0-9e25-cbca10457cd3'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=4
+   ->  Index Scan using assets_pkey on assets a  (cost=0.29..8.30 rows=1 width=59) (actual time=0.015..0.015 rows=1.00 loops=2)
+         Index Cond: (id = aa.asset_id)
+         Index Searches: 2
+         Buffers: shared hit=6
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.558 ms
+ Execution Time: 0.159 ms
+(14 rows)
+
+Asset allocation history run 1
+                                                                           QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=71) (actual time=0.064..0.066 rows=1.00 loops=1)
+   Buffers: shared hit=6
+   ->  Index Scan using asset_allocations_asset_history on asset_allocations aa  (cost=0.29..8.30 rows=1 width=48) (actual time=0.036..0.037 rows=1.00 loops=1)
+         Index Cond: (asset_id = '30b6ca95-d4fa-54aa-93ca-e540a3d0f3ec'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=3
+   ->  Index Scan using employees_pkey on employees e  (cost=0.29..8.30 rows=1 width=39) (actual time=0.023..0.023 rows=1.00 loops=1)
+         Index Cond: (id = aa.employee_id)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=59
+ Planning Time: 1.506 ms
+ Execution Time: 0.113 ms
+(14 rows)
+
+Asset allocation history run 2
+                                                                           QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=71) (actual time=0.072..0.074 rows=1.00 loops=1)
+   Buffers: shared hit=6
+   ->  Index Scan using asset_allocations_asset_history on asset_allocations aa  (cost=0.29..8.30 rows=1 width=48) (actual time=0.028..0.029 rows=1.00 loops=1)
+         Index Cond: (asset_id = '30b6ca95-d4fa-54aa-93ca-e540a3d0f3ec'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=3
+   ->  Index Scan using employees_pkey on employees e  (cost=0.29..8.30 rows=1 width=39) (actual time=0.038..0.038 rows=1.00 loops=1)
+         Index Cond: (id = aa.employee_id)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.336 ms
+ Execution Time: 0.161 ms
+(14 rows)
+
+Asset allocation history run 3
+                                                                           QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=71) (actual time=0.052..0.054 rows=1.00 loops=1)
+   Buffers: shared hit=6
+   ->  Index Scan using asset_allocations_asset_history on asset_allocations aa  (cost=0.29..8.30 rows=1 width=48) (actual time=0.029..0.030 rows=1.00 loops=1)
+         Index Cond: (asset_id = '30b6ca95-d4fa-54aa-93ca-e540a3d0f3ec'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=3
+   ->  Index Scan using employees_pkey on employees e  (cost=0.29..8.30 rows=1 width=39) (actual time=0.018..0.019 rows=1.00 loops=1)
+         Index Cond: (id = aa.employee_id)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.355 ms
+ Execution Time: 0.119 ms
+(14 rows)
+
+Asset allocation history run 4
+                                                                           QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=71) (actual time=0.050..0.051 rows=1.00 loops=1)
+   Buffers: shared hit=6
+   ->  Index Scan using asset_allocations_asset_history on asset_allocations aa  (cost=0.29..8.30 rows=1 width=48) (actual time=0.027..0.028 rows=1.00 loops=1)
+         Index Cond: (asset_id = '30b6ca95-d4fa-54aa-93ca-e540a3d0f3ec'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=3
+   ->  Index Scan using employees_pkey on employees e  (cost=0.29..8.30 rows=1 width=39) (actual time=0.017..0.017 rows=1.00 loops=1)
+         Index Cond: (id = aa.employee_id)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.349 ms
+ Execution Time: 0.109 ms
+(14 rows)
+
+Asset allocation history run 5
+                                                                           QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.57..16.61 rows=1 width=71) (actual time=0.055..0.057 rows=1.00 loops=1)
+   Buffers: shared hit=6
+   ->  Index Scan using asset_allocations_asset_history on asset_allocations aa  (cost=0.29..8.30 rows=1 width=48) (actual time=0.031..0.032 rows=1.00 loops=1)
+         Index Cond: (asset_id = '30b6ca95-d4fa-54aa-93ca-e540a3d0f3ec'::uuid)
+         Index Searches: 1
+         Buffers: shared hit=3
+   ->  Index Scan using employees_pkey on employees e  (cost=0.29..8.30 rows=1 width=39) (actual time=0.019..0.019 rows=1.00 loops=1)
+         Index Cond: (id = aa.employee_id)
+         Index Searches: 1
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=6
+ Planning Time: 0.424 ms
+ Execution Time: 0.116 ms
+(14 rows)

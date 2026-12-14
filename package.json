@@ -12,6 +12,7 @@
     "test:unit": "pnpm --filter @crossfold/work-management-api test:unit",
     "test:integration": "node scripts/test-integration.mjs",
     "data:seed": "pnpm --filter @crossfold/work-management-api data:seed",
+    "db:benchmark:pool": "pnpm --filter @crossfold/work-management-api db:benchmark:pool",
     "db:up": "docker compose up -d db",
     "db:migrate": "pnpm --filter @crossfold/work-management-api db:migrate"
   }
