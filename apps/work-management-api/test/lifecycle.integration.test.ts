@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
 import { buildApp } from '../src/app.js';
+import { createEmployee } from '../src/data/generator.js';
+import { seedDataset } from '../src/data/seed-dataset.js';
 import { pool } from '../src/db/pool.js';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -202,4 +204,76 @@ test('employee and asset lifecycle persists through the HTTP API', async () => {
   );
   assert.deepEqual(auditEvents.rows.map((event) => event.event_type), ['asset.allocated', 'asset.returned']);
   assert.ok(auditEvents.rows.every((event) => event.entity_id === allocation.id));
+});
+
+test('data seeding is batched, relationally consistent, and repeatable', async () => {
+  const seed = `it-${process.pid}`;
+  const options = { seed, employees: 3, assets: 5, batchSize: 2 };
+  const firstRun = await seedDataset(options);
+  const firstAllocation = await pool.query<{ id: string }>(
+    `SELECT allocation.id
+       FROM asset_allocations allocation
+       JOIN assets asset ON asset.id = allocation.asset_id
+      WHERE asset.asset_tag = $1`,
+    [`GEN-${seed.toUpperCase()}-A-000001`]
+  );
+  const returnResponse = await app.inject({
+    method: 'POST',
+    url: `/api/v1/allocations/${firstAllocation.rows[0]!.id}/return`
+  });
+  assert.equal(returnResponse.statusCode, 200);
+  const secondRun = await seedDataset(options);
+
+  assert.deepEqual(firstRun.counts, { employees: 3, assets: 5, allocations: 5 });
+  assert.deepEqual(secondRun.counts, firstRun.counts);
+  assert.ok(firstRun.elapsedMilliseconds >= 0);
+  assert.ok(firstRun.rowsPerSecond >= 0);
+  assert.ok(firstRun.storage.afterBytes >= firstRun.storage.beforeBytes);
+
+  const generatedRows = await pool.query<{
+    employees: string;
+    assets: string;
+    allocations: string;
+    invalidEmployeeLinks: string;
+    returnedAllocations: string;
+  }>(
+    `SELECT
+       (SELECT count(*) FROM employees WHERE employee_number LIKE $1) AS employees,
+       (SELECT count(*) FROM assets WHERE asset_tag LIKE $2) AS assets,
+       (SELECT count(*) FROM asset_allocations allocation
+          JOIN assets asset ON asset.id = allocation.asset_id
+         WHERE asset.asset_tag LIKE $2) AS allocations,
+       (SELECT count(*) FROM asset_allocations allocation
+          JOIN assets asset ON asset.id = allocation.asset_id
+          JOIN employees employee ON employee.id = allocation.employee_id
+         WHERE asset.asset_tag LIKE $2
+           AND employee.employee_number NOT LIKE $1) AS "invalidEmployeeLinks",
+       (SELECT count(*) FROM asset_allocations allocation
+          JOIN assets asset ON asset.id = allocation.asset_id
+         WHERE asset.asset_tag LIKE $2 AND allocation.returned_at IS NOT NULL) AS "returnedAllocations"`,
+    [`GEN-${seed.toUpperCase()}-E-%`, `GEN-${seed.toUpperCase()}-A-%`]
+  );
+
+  assert.deepEqual(generatedRows.rows[0], {
+    employees: '3', assets: '5', allocations: '5', invalidEmployeeLinks: '0', returnedAllocations: '1'
+  });
+});
+
+test('a failed data seed rolls back earlier batches', async () => {
+  const seed = `rollback-${process.pid}`;
+  const conflictingEmployee = createEmployee(seed, 1);
+  const blocker = createEmployee('blocker', 0);
+  await pool.query(
+    `INSERT INTO employees (id, employee_number, first_name, last_name, email)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [blocker.id, 'E-SEED-BLOCKER', blocker.firstName, blocker.lastName, conflictingEmployee.email]
+  );
+
+  await assert.rejects(seedDataset({ seed, employees: 2, assets: 0, batchSize: 1 }));
+
+  const rolledBackRows = await pool.query<{ count: string }>(
+    'SELECT count(*) FROM employees WHERE employee_number LIKE $1',
+    [`GEN-${seed.toUpperCase()}-E-%`]
+  );
+  assert.equal(rolledBackRows.rows[0]?.count, '0');
 });

@@ -61,6 +61,19 @@ pnpm test:integration
 
 Update the URL credentials/port to match `.env` if you changed the local database settings. The suite does not read or modify the normal `crossfold` development database.
 
+## Generate synthetic data
+
+Apply migrations to the configured development database, then load a deterministic dataset:
+
+```powershell
+pnpm db:migrate
+pnpm data:seed -- --seed demo --employees 1000 --assets 1500 --batch-size 250
+```
+
+The seed creates synthetic employees, assets, and one active allocation per asset. It uses reserved `example.test` email addresses, stable IDs, and bounded batches in one transaction. Re-running the same seed reuses existing rows and preserves lifecycle changes such as returned allocations. Use a new seed name to create a separate dataset. Review `DATABASE_URL` in `.env` before running because the command writes to that database.
+
+The command prints the processed row counts, elapsed load time, rows per second, and total storage for the four lifecycle tables before and after the load. Counts are rows in the requested dataset; reruns can include rows that already existed.
+
 ## API routes
 
 | Method | Path | Purpose |
