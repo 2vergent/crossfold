@@ -35,13 +35,26 @@ export interface AllocationHistoryItem {
   returnedAt: string | null;
 }
 
+export interface DocumentRecord {
+  id: string;
+  filename: string;
+  status: 'queued' | 'processing' | 'processed' | 'failed';
+  preview: string | null;
+  attemptCount: number;
+  lastError: string | null;
+  wordCount: number | null;
+  createdAt: string;
+  processedAt: string | null;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (init?.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
   const response = await fetch(path, {
     ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...init?.headers
-    }
+    headers
   });
 
   if (!response.ok) {
@@ -55,6 +68,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   return response.json() as Promise<T>;
+}
+
+export async function listDocuments(query: string): Promise<DocumentRecord[]> {
+  const suffix = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
+  const result = await request<{ documents: DocumentRecord[] }>(`/api/v1/documents${suffix}`);
+  return result.documents;
+}
+
+export async function uploadDocument(file: File): Promise<{ id: string; status: string }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  return request('/api/v1/documents', { method: 'POST', body: formData });
+}
+
+export async function retryDocument(documentId: string): Promise<void> {
+  await request(`/api/v1/documents/${documentId}/retry`, { method: 'POST' });
 }
 
 export async function listEmployees(): Promise<Employee[]> {

@@ -7,11 +7,14 @@ import {
   createEmployee,
   getAssetHistory,
   getEmployeeAssets,
+  listDocuments,
   listAssets,
   listEmployees,
-  returnAllocation
+  retryDocument,
+  returnAllocation,
+  uploadDocument
 } from './api';
-import type { ActiveAsset, AllocationHistoryItem, Asset, Employee } from './api';
+import type { ActiveAsset, AllocationHistoryItem, Asset, DocumentRecord, Employee } from './api';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
@@ -29,6 +32,11 @@ export function App() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [activeAssets, setActiveAssets] = useState<ActiveAsset[]>([]);
   const [history, setHistory] = useState<AllocationHistoryItem[]>([]);
+  const [documents, setDocuments] = useState<DocumentRecord[]>([]);
+  const [documentSearchInput, setDocumentSearchInput] = useState('');
+  const [documentQuery, setDocumentQuery] = useState('');
+  const [documentRefreshKey, setDocumentRefreshKey] = useState(0);
+  const [isLoadingDocuments, setIsLoadingDocuments] = useState(true);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [selectedAllocationAssetId, setSelectedAllocationAssetId] = useState('');
   const [selectedHistoryAssetId, setSelectedHistoryAssetId] = useState('');
@@ -156,6 +164,40 @@ export function App() {
     };
   }, [selectedHistoryAssetId, refreshKey]);
 
+  useEffect(() => {
+    let isCurrent = true;
+    let pollTimer: number | undefined;
+    setIsLoadingDocuments(true);
+
+    void listDocuments(documentQuery)
+      .then((result) => {
+        if (!isCurrent) {
+          return;
+        }
+        setDocuments(result);
+        if (result.some((document) => document.status === 'queued' || document.status === 'processing')) {
+          pollTimer = window.setTimeout(() => setDocumentRefreshKey((current) => current + 1), 1500);
+        }
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) {
+          setLoadError(errorMessage(error));
+        }
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setIsLoadingDocuments(false);
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+      if (pollTimer !== undefined) {
+        window.clearTimeout(pollTimer);
+      }
+    };
+  }, [documentQuery, documentRefreshKey]);
+
   async function handleCreateEmployee(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -212,6 +254,53 @@ export function App() {
     } finally {
       setBusyAction('');
     }
+  }
+
+  async function handleUploadDocument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const file = new FormData(form).get('file');
+    if (!(file instanceof File) || file.size === 0) {
+      setActionError('Choose a non-empty text file to upload.');
+      return;
+    }
+
+    setBusyAction('document');
+    setActionError('');
+    setNotice('');
+    try {
+      await uploadDocument(file);
+      setNotice(`${file.name} was uploaded and queued for processing.`);
+      setDocumentQuery('');
+      setDocumentSearchInput('');
+      setDocumentRefreshKey((current) => current + 1);
+      form.reset();
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setBusyAction('');
+    }
+  }
+
+  async function handleRetryDocument(document: DocumentRecord) {
+    setBusyAction(document.id);
+    setActionError('');
+    setNotice('');
+    try {
+      await retryDocument(document.id);
+      setNotice(`${document.filename} was queued for another processing attempt.`);
+      setDocumentRefreshKey((current) => current + 1);
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setBusyAction('');
+    }
+  }
+
+  function handleSearchDocuments(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setDocumentQuery(documentSearchInput.trim());
+    setDocumentRefreshKey((current) => current + 1);
   }
 
   async function handleAllocateAsset(event: FormEvent<HTMLFormElement>) {
@@ -583,6 +672,91 @@ export function App() {
           </section>
         </>
       )}
+
+      <section className="section-block">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Document Processing</p>
+            <h2>Upload and search text documents</h2>
+          </div>
+          <p>Uploads are stored separately, processed in the background, and searchable when complete.</p>
+        </div>
+
+        <article className="panel document-panel">
+          <form className="document-upload-form" onSubmit={handleUploadDocument}>
+            <label>
+              Plain text file · maximum 25 MB
+              <input name="file" type="file" accept=".txt,text/plain" required />
+            </label>
+            <button className="button button-primary" type="submit" disabled={busyAction === 'document'}>
+              {busyAction === 'document' ? 'Uploading…' : 'Upload document'}
+            </button>
+          </form>
+
+          <form className="document-search-form" onSubmit={handleSearchDocuments}>
+            <label>
+              Search processed text
+              <input
+                value={documentSearchInput}
+                onChange={(event) => setDocumentSearchInput(event.target.value)}
+                maxLength={200}
+                placeholder="Search document contents"
+              />
+            </label>
+            <button className="button button-secondary" type="submit">Search</button>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() => setDocumentRefreshKey((current) => current + 1)}
+            >
+              Refresh
+            </button>
+          </form>
+
+          {isLoadingDocuments ? (
+            <p className="empty-state">Loading documents…</p>
+          ) : documents.length === 0 ? (
+            <p className="empty-state">
+              {documentQuery ? 'No processed documents match that search.' : 'No documents yet. Upload a text file to begin.'}
+            </p>
+          ) : (
+            <div className="document-list">
+              {documents.map((document) => (
+                <article className="document-row" key={document.id}>
+                  <div className="document-copy">
+                    <div className="document-title-row">
+                      <strong>{document.filename}</strong>
+                      <span className={`document-status document-status-${document.status}`}>
+                        {document.status}
+                      </span>
+                    </div>
+                    <small>Added {formatDate(document.createdAt)}</small>
+                    {document.status === 'processed' && (
+                      <>
+                        <small>{document.wordCount ?? 0} words</small>
+                        {document.preview && <p className="document-preview">{document.preview}</p>}
+                      </>
+                    )}
+                    {document.status === 'failed' && (
+                      <small className="document-error">{document.lastError || 'Processing failed.'}</small>
+                    )}
+                  </div>
+                  {document.status === 'failed' && (
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() => void handleRetryDocument(document)}
+                      disabled={busyAction === document.id}
+                    >
+                      {busyAction === document.id ? 'Retrying…' : 'Retry'}
+                    </button>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </article>
+      </section>
 
       <footer className="page-footer">
         <span>Crossfold · First workflow</span>

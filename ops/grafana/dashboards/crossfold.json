@@ -1,0 +1,46 @@
+{
+  "uid": "crossfold-local",
+  "title": "Crossfold Local Operations",
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "HTTP requests per second", "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (route) (rate(crossfold_http_requests_total[1m]))", "legendFormat": "{{route}}", "refId": "A" }]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "HTTP p95 latency (seconds)", "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le, route) (rate(crossfold_http_request_duration_seconds_bucket[1m])))", "legendFormat": "{{route}}", "refId": "A" }]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "HTTP 5xx responses per second", "gridPos": { "x": 0, "y": 8, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (route) (rate(crossfold_http_requests_total{status_class=\"5xx\"}[1m]))", "legendFormat": "{{route}}", "refId": "A" }]
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Document processing outcomes per second", "gridPos": { "x": 8, "y": 8, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (outcome) (rate(crossfold_document_processing_total[1m]))", "legendFormat": "{{outcome}}", "refId": "A" }]
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Document queue depth", "gridPos": { "x": 16, "y": 8, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "crossfold_document_queue_messages", "legendFormat": "{{queue}}", "refId": "A" }, { "expr": "rabbitmq_queue_messages_ready", "legendFormat": "RabbitMQ {{queue}}", "refId": "B" }]
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Pending outbox events", "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "crossfold_outbox_pending_events", "legendFormat": "pending", "refId": "A" }]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Document processing p95 (seconds)", "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le) (rate(crossfold_document_processing_duration_seconds_bucket[1m])))", "legendFormat": "p95", "refId": "A" }]
+    }
+  ]
+}

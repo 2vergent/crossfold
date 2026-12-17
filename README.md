@@ -11,6 +11,7 @@ Register an employee and an asset, allocate the asset, view the employee's activ
 - TypeScript on Node.js 22+
 - Fastify 5
 - PostgreSQL 18
+- RabbitMQ, Garage S3-compatible object storage, Prometheus, and Grafana for local async processing
 - SQL-first persistence with `pg` and versioned migrations
 - pnpm workspaces
 - Docker Compose for local PostgreSQL
@@ -28,23 +29,46 @@ From the repository root in PowerShell:
 ```powershell
 Copy-Item .env.example .env
 pnpm install
-pnpm db:up
+pnpm infra:up
 docker compose ps
 pnpm db:migrate
 pnpm dev
 ```
 
-In a second terminal, run `pnpm dev:web` and open `http://localhost:5173`.
+In separate terminals, run `pnpm dev:worker` and `pnpm dev:web`; open `http://localhost:5173`.
 
 Wait until the `db` service reports healthy before applying migrations. The API listens on `http://localhost:3000`; the health route is `GET /health`.
 
 The database is published on host port `5433` because `5432` is already in use on the current development machine. Change `POSTGRES_HOST_PORT` and the port in `DATABASE_URL` together if needed.
 
-`pnpm db:up` starts PostgreSQL with a named Docker volume. Stopping the container preserves the data. Do not use `docker compose down -v` unless you intentionally want to delete the local database.
+`pnpm infra:up` starts PostgreSQL, RabbitMQ, Garage, Prometheus, and Grafana on loopback ports. Grafana is at `http://localhost:3001` (credentials in `.env`), and Prometheus is at `http://localhost:9090`. `pnpm db:up` starts PostgreSQL alone. Stopping services preserves named data volumes. Do not use `docker compose down -v` unless you intentionally want to delete local data.
+
+The values in `.env.example` are local development credentials. Change them before exposing any service beyond this machine. Garage runs as one node without redundancy; it is intended only for local development.
+
+## Asynchronous documents and traffic simulation
+
+The web app accepts non-empty `text/plain` files up to 25 MB. The API streams each file to Garage, writes the document and an outbox event in one database transaction, and publishes confirmed work to RabbitMQ. Run the worker as a separate process with `pnpm dev:worker`. The UI shows processing status, searchable text, preview, and retry for failed documents. API and worker metrics are available at `http://localhost:3000/metrics` and `http://localhost:9464/metrics`.
+
+The load setup is isolated to `crossfold_load_test`. It only creates that exact database on the local PostgreSQL server, resets document-processing rows and their Garage objects there, and seeds 100 employees and 150 assets. It refuses non-local PostgreSQL hosts. Add the new values from `.env.example` to an older existing `.env` if needed, then run:
+
+```powershell
+pnpm db:load-test:prepare
+$env:DATABASE_URL = "postgres://crossfold:crossfold_local_dev@localhost:5433/crossfold_load_test"
+pnpm dev
+```
+
+In another terminal with the same `DATABASE_URL`, run `pnpm dev:worker`. Run the baseline and ramp/spike simulations from a third terminal:
+
+```powershell
+docker compose run --rm k6 run --env PROFILE=baseline /scripts/crossfold.js
+docker compose run --rm k6 run --env PROFILE=spike /scripts/crossfold.js
+```
+
+Use the same `BASE_URL` as the API address if it differs from `http://localhost:3000`. The measured local run and its limits are recorded in [the Milestones 4–5 results](docs/experiments/milestones-4-5-results.md). Re-running `pnpm db:load-test:prepare` clears only document-processing data in the load-test database and recreates the synthetic employee/asset dataset idempotently.
 
 ## Integration tests
 
-The API integration suite runs against PostgreSQL through Fastify's in-process HTTP injector. It applies migrations, then clears lifecycle tables in its target database before and after the suite. The runner refuses to proceed unless the database name ends in `_test`; never point `TEST_DATABASE_URL` at your development or production database.
+The integration suite needs PostgreSQL, RabbitMQ, and Garage. It runs against a PostgreSQL database ending in `_test` and creates/uses a separate RabbitMQ `crossfold_test` virtual host, so it does not consume or purge messages from the normal worker queues. The suite removes only its own randomly keyed Garage objects. Never point `TEST_DATABASE_URL` at your development or production database.
 
 Create the dedicated local database once:
 
@@ -59,7 +83,7 @@ $env:TEST_DATABASE_URL = "postgres://crossfold:crossfold_local_dev@localhost:543
 pnpm test:integration
 ```
 
-Update the URL credentials/port to match `.env` if you changed the local database settings. The suite does not read or modify the normal `crossfold` development database.
+Update the URL credentials/port to match `.env` if you changed the local database settings. Start dependencies with `pnpm infra:up` before running it. The suite does not read or modify the normal `crossfold` development database.
 
 ## Generate synthetic data
 

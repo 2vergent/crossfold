@@ -8,15 +8,23 @@
   },
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --import tsx --watch src/server.ts",
+    "dev:worker": "node --env-file-if-exists=../../.env --import tsx --watch src/worker.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
+    "start:worker": "node --env-file-if-exists=../../.env dist/worker.js",
     "db:migrate": "node --env-file-if-exists=../../.env --import tsx src/db/migrate.ts",
+    "db:load-test:reset": "node --env-file-if-exists=../../.env --import tsx src/data/reset-load-test.ts",
     "data:seed": "node --env-file-if-exists=../../.env --import tsx src/data/seed.ts",
     "db:benchmark:pool": "node --env-file-if-exists=../../.env --import tsx benchmarks/pool-benchmark.ts",
-    "test:unit": "tsc --noEmit -p tsconfig.test.json && node --import tsx --test test/data-generator.test.ts test/pool-benchmark.test.ts",
-    "test:integration": "tsc --noEmit -p tsconfig.test.json && node --import tsx --test test/lifecycle.integration.test.ts"
+    "test:unit": "tsc --noEmit -p tsconfig.test.json && node --env-file-if-exists=../../.env --import tsx --test test/data-generator.test.ts test/pool-benchmark.test.ts test/documents.test.ts test/document-consumer.test.ts test/metrics.test.ts",
+    "test:integration": "tsc --noEmit -p tsconfig.test.json && node --env-file-if-exists=../../.env --import tsx --test --test-concurrency=1 test/lifecycle.integration.test.ts test/documents.integration.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1191.0",
+    "@aws-sdk/lib-storage": "3.1191.0",
+    "@fastify/multipart": "10.1.10",
+    "@prometheus-io/client": "0.16.1",
+    "amqplib": "2.4.4",
     "fastify": "^5.12.8",
     "pg": "^8.23.1"
   },

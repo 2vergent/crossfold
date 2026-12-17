@@ -8,12 +8,16 @@
   "scripts": {
     "dev": "pnpm --filter @crossfold/work-management-api dev",
     "dev:web": "pnpm --filter @crossfold/web dev",
+    "dev:worker": "pnpm --filter @crossfold/work-management-api dev:worker",
     "build": "pnpm --recursive --if-present run build",
     "test:unit": "pnpm --filter @crossfold/work-management-api test:unit",
     "test:integration": "node scripts/test-integration.mjs",
     "data:seed": "pnpm --filter @crossfold/work-management-api data:seed",
     "db:benchmark:pool": "pnpm --filter @crossfold/work-management-api db:benchmark:pool",
     "db:up": "docker compose up -d db",
-    "db:migrate": "pnpm --filter @crossfold/work-management-api db:migrate"
+    "infra:up": "docker compose up -d db rabbitmq garage prometheus grafana",
+    "infra:down": "docker compose stop grafana prometheus garage rabbitmq db",
+    "db:migrate": "pnpm --filter @crossfold/work-management-api db:migrate",
+    "db:load-test:prepare": "node --env-file-if-exists=.env scripts/prepare-load-test.mjs"
   }
 }
